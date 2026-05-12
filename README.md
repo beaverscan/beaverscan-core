@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BeaverScan
 
-## Getting Started
+> Upload your Timberborn save, see what is going on in your colony, share it.
 
-First, run the development server:
+Open-source web tool that parses `.timber` save files entirely in the browser and surfaces production balance, drought survival predictions, power network health, and post-mortem analysis. No save ever leaves your browser unless you explicitly share it.
+
+## Why this exists
+
+Timberborn does not expose enough information for an intermediate or advanced player to debug a stalled colony. Existing tools either run in-game only (Goods Statistics mod), require a local Python setup (amine101 dashboard), or are abandoned (charperbonaroo editor on Node 12). BeaverScan fills the gap with a zero-install web app focused on three jobs:
+
+- **Optimize**: identify production bottlenecks, idle buildings, power deficits.
+- **Post-mortem**: load a save where the colony failed and find out why.
+- **Share**: get a public URL that renders the dashboard for anyone, no game required.
+
+## Privacy
+
+Save files are parsed **client-side** with `fflate` + native JSON. Nothing is uploaded to a server unless you click *share*, and that action is explicit and reversible. The parser is auditable — that is exactly why this repository exists.
+
+## What lives here
+
+This is the **public core** of BeaverScan. It contains:
+
+- `src/lib/timberborn/parser` — ZIP extraction and JSON parsing of `.timber` files.
+- `src/lib/timberborn/types` — TypeScript schemas for save entities and singletons.
+- `src/lib/timberborn/catalog` — building, recipe and resource catalogs, kept in sync with game versions.
+- `src/lib/timberborn/analysis` — derived metrics: production balance, drought predictor, network analysis.
+- `src/components/dashboard` — visualization components used in the free tier.
+- `src/app/[locale]` — landing page and upload flow.
+
+The commercial backend (accounts, billing, premium analytics, public sharing infrastructure) lives in a private companion repository and is not open source.
+
+## Quick start
+
+Requires [Bun](https://bun.sh) 1.1+ (Node 22+ works as a fallback).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/beaverscan/beaverscan-core.git
+cd beaverscan-core
+bun install
+make dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+To analyze your own save, the file lives at:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Windows**: `%USERPROFILE%\Documents\Timberborn\Saves\<settlement>\<file>.timber`
+- **macOS**: `~/Library/Application Support/Timberborn/Saves/<settlement>/<file>.timber`
+- **Linux (Steam Proton)**: `~/.local/share/Timberborn/Saves/<settlement>/<file>.timber`
 
-## Learn More
+## Contributing
 
-To learn more about Next.js, take a look at the following resources:
+Pull requests are welcome. The most useful contributions are:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **Template catalog updates** when the game releases a patch. The catalog lives in `src/lib/timberborn/catalog` as plain JSON.
+- **Test fixtures** — anonymized save files exercising edge cases (large maps, mods, droughts).
+- **Translations** for the dashboard UI in `messages/<locale>.json`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a PR.
 
-## Deploy on Vercel
+## License
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+MIT. See [LICENSE](./LICENSE). The BeaverScan name, logo, and the commercial backend service are not covered by this license.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Trademark notice
+
+This project is not affiliated with or endorsed by Mechanistry. Timberborn is a trademark of Mechanistry Sp. z o.o.
