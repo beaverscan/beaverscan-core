@@ -1,1 +1,106 @@
-{}
+{
+  "hero": {
+    "title": "__TODO_ES__: See what's really happening in your colony.",
+    "subhead": "__TODO_ES__: Drop your .timber save. Get a visual dashboard, drought predictions, and a public link to share. Parsed locally in your browser — your save never leaves your device unless you choose to share it.",
+    "ctaSecondary": "Ver una colonia de ejemplo"
+  },
+  "landing": {
+    "pillars": {
+      "bottleneck": {
+        "title": "__TODO_ES__: See your bottleneck",
+        "body": "__TODO_ES__: A production heatmap shows exactly which goods are running short and which buildings are sitting idle. Stop guessing, start fixing."
+      },
+      "drought": {
+        "title": "__TODO_ES__: Survive the next drought",
+        "body": "__TODO_ES__: Know your water margin before the drought hits. Beaverscan projects how many days of reserves you have under different rationing scenarios."
+      },
+      "share": {
+        "title": "__TODO_ES__: Share your build",
+        "body": "__TODO_ES__: One click generates a public link with a preview image. Show your colony to friends, post it on Reddit, or save it as a snapshot."
+      }
+    }
+  },
+  "dropzone": {
+    "idle": "__TODO_ES__: Drop your save here or click to select",
+    "hint": "world.timber · hasta ~80MB · mapas de 4×4 a 256×256",
+    "hover": "Suelta para analizar",
+    "rejected": "__TODO_ES__: That doesn't look like a .timber file.",
+    "privacyChip": "Procesado en tu navegador. No se sube nada."
+  },
+  "analyze": {
+    "reading": "Leyendo archivo…",
+    "decompressing": "Descomprimiendo ZIP…",
+    "parsing": "Analizando world.json…",
+    "computing": "Calculando métricas…"
+  },
+  "analyzeError": {
+    "title": "__TODO_ES__: We couldn't open this .timber file",
+    "subtitle": "__TODO_ES__: Try uploading a different save, or open an issue if you think this is a bug.",
+    "cta": "Probar otro guardado",
+    "corruptTitle": "__TODO_ES__: This file appears to be corrupted",
+    "corruptBody": "__TODO_ES__: The .timber archive could not be decompressed. The file may be incomplete or was not saved correctly by the game. Try reloading your colony in Timberborn and saving again.",
+    "missingTitle": "__TODO_ES__: No world data found inside the archive",
+    "missingBody": "__TODO_ES__: The .timber file does not contain a valid world.json entry. This can happen with mod-created saves or very old game versions. Try a different save.",
+    "invalidTitle": "__TODO_ES__: This does not look like a Timberborn save",
+    "invalidBody": "__TODO_ES__: The file opened correctly but its contents do not match a Timberborn world file. Make sure you selected a .timber save from your Timberborn saves folder."
+  },
+  "dashboard": {
+    "overview": {
+      "metricPopulation": "Población",
+      "metricDays": "Días jugados",
+      "metricBuildings": "Edificios construidos",
+      "balanceTitle": "Balance de producción",
+      "mapTitle": "Vista del mapa",
+      "loadAnother": "Cargar otro guardado"
+    }
+  },
+  "versionBanner": {
+    "outdated": "__TODO_ES__: This save uses an outdated game version. Some metrics may be missing.",
+    "experimental": "__TODO_ES__: This save uses a newer game version than supported. Some metrics may be inaccurate.",
+    "unknown": "__TODO_ES__: Game version not recognized. Parsed with best-effort defaults.",
+    "ctaIssue": "Abrir issue en GitHub"
+  },
+  "emptyState": {
+    "noSaveTitle": "No hay guardado cargado",
+    "noSaveBody": "Arrastra un archivo .timber a la página principal para ver el panel de tu colonia.",
+    "noSaveCta": "Ir al inicio",
+    "noTerrainTitle": "__TODO_ES__: No terrain data",
+    "noTerrainBody": "__TODO_ES__: This save does not include terrain data. Try loading a different save.",
+    "noBuildingsTitle": "__TODO_ES__: No finished buildings",
+    "noBuildingsBody": "__TODO_ES__: No finished buildings with coordinates were found in this save."
+  },
+  "mapCanvas": {
+    "ariaLabelElevation": "__TODO_ES__: Map view, elevation layer, {x} by {y} tiles",
+    "ariaLabelBuildings": "__TODO_ES__: Map view, buildings layer, {x} by {y} tiles",
+    "tableCaption": "__TODO_ES__: Buildings on map",
+    "tableColBuilding": "__TODO_ES__: Building",
+    "tableColCategory": "__TODO_ES__: Category",
+    "tableColPosition": "__TODO_ES__: Position",
+    "categoryHousing": "__TODO_ES__: Housing",
+    "categoryFood": "__TODO_ES__: Food",
+    "categoryWater": "__TODO_ES__: Water",
+    "categoryWood": "__TODO_ES__: Wood",
+    "categoryIndustry": "__TODO_ES__: Industry",
+    "categoryPower": "__TODO_ES__: Power",
+    "categoryLogistics": "__TODO_ES__: Logistics",
+    "categoryScience": "__TODO_ES__: Science",
+    "categoryOther": "__TODO_ES__: Other",
+    "categoryUnknown": "__TODO_ES__: Unknown"
+  },
+  "sidebar": {
+    "overview": "Resumen",
+    "production": "Producción",
+    "survival": "Supervivencia",
+    "power": "Energía",
+    "map": "Mapa",
+    "postmortem": "Postmortem",
+    "comingSoon": "Próximamente"
+  },
+  "footer": {
+    "disclaimer": "__TODO_ES__: Beaverscan is an unofficial fan-made tool. Not affiliated with or endorsed by Mechanistry, the makers of Timberborn.",
+    "privacy": "Privacidad",
+    "legal": "Aviso legal",
+    "about": "Acerca de",
+    "repo": "Código en GitHub"
+  }
+}

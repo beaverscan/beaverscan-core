@@ -23,6 +23,41 @@ export interface FakeWorldOptions {
   // When set, the world.json content is this literal string — bypasses all other opts.
   // Use this to produce invalid JSON or structurally broken files.
   worldJsonOverride?: string;
+
+  // High-level helpers — these compose into the Singletons and Entities shapes.
+  // They are applied BEFORE the low-level singletons/entities overrides, so the
+  // low-level overrides always win when both are provided.
+
+  /** Injects PopulationService singleton with NumberOfAdults/Children/Bots. */
+  population?: { adults: number; children: number; bots: number };
+
+  /** Injects DayNightCycle.DayNumber. */
+  dayNumber?: number;
+
+  /**
+   * Injects MapSize singleton. Takes precedence over the mapSize field when both
+   * are provided (mapSize only drives the default TerrainMap tile count).
+   */
+  mapSizeOverride?: { x: number; y: number };
+
+  /**
+   * Injects TerrainMap.Heights.
+   * Accepts a number[] or a space-separated string — stored as-is so tests can
+   * exercise both the array and string normalization paths in getHeights().
+   */
+  heights?: number[] | string;
+
+  /**
+   * Injects synthetic building entities into the Entities array.
+   * Each building gets a Buildable component (IsFinished defaults to true)
+   * and a BlockObject component with the given coordinates.
+   * Entity IDs are auto-generated as "bld-1", "bld-2", … when not specified.
+   */
+  buildings?: Array<{
+    templateName: string;
+    finished?: boolean;
+    coordinates?: { X: number; Y: number; Z: number };
+  }>;
 }
 
 /**
@@ -44,19 +79,75 @@ export function buildFakeWorldJsonText(opts?: FakeWorldOptions): string {
 
   const tileCount = mapX * mapY;
   // Flat heights array: all tiles at elevation 1.
-  const heights: number[] = Array(tileCount).fill(1);
+  const defaultHeights: number[] = Array(tileCount).fill(1);
+
+  // Build the Heights value — high-level override takes precedence over default.
+  const heightsValue: number[] | string =
+    opts?.heights !== undefined ? opts.heights : defaultHeights;
 
   const defaultSingletons: Record<string, unknown> = {
     MapSize: { X: mapX, Y: mapY },
-    TerrainMap: { Heights: heights },
+    TerrainMap: { Heights: heightsValue },
   };
 
+  // Apply high-level helpers into a synthetic singletons patch.
+  const syntheticSingletons: Record<string, unknown> = {};
+
+  if (opts?.population !== undefined) {
+    syntheticSingletons["PopulationService"] = {
+      NumberOfAdults: opts.population.adults,
+      NumberOfChildren: opts.population.children,
+      NumberOfBots: opts.population.bots,
+    };
+  }
+
+  if (opts?.dayNumber !== undefined) {
+    syntheticSingletons["DayNightCycle"] = {
+      DayNumber: opts.dayNumber,
+    };
+  }
+
+  if (opts?.mapSizeOverride !== undefined) {
+    // Overwrite the default MapSize with the explicit override.
+    syntheticSingletons["MapSize"] = {
+      X: opts.mapSizeOverride.x,
+      Y: opts.mapSizeOverride.y,
+    };
+  }
+
+  // Merge: default < synthetic helpers < explicit caller overrides.
   const singletons: Record<string, unknown> = {
     ...defaultSingletons,
+    ...syntheticSingletons,
     ...(opts?.singletons ?? {}),
   };
 
-  const entities = opts?.entities ?? [];
+  // Build synthetic building entities from the high-level helper.
+  const syntheticEntities: Array<{
+    Id: string;
+    TemplateName: string;
+    Components: Record<string, unknown>;
+  }> = [];
+
+  if (opts?.buildings !== undefined) {
+    opts.buildings.forEach((bld, idx) => {
+      const id = `bld-${idx + 1}`;
+      const finished = bld.finished ?? true;
+      const coords = bld.coordinates ?? { X: idx, Y: 0, Z: 0 };
+      syntheticEntities.push({
+        Id: id,
+        TemplateName: bld.templateName,
+        Components: {
+          Buildable: { IsFinished: finished },
+          BlockObject: { Coordinates: coords },
+        },
+      });
+    });
+  }
+
+  // Explicit low-level entities override synthetic ones when provided.
+  const entities =
+    opts?.entities !== undefined ? opts.entities : syntheticEntities;
 
   const worldFile = {
     GameVersion: gameVersion,

@@ -1,0 +1,13 @@
+# Bun configuration file.
+# See: https://bun.sh/docs/runtime/bunfig
+#
+# [test].preload: runs before any test file in `bun test`.
+# setup-bun.ts patches vitest's vi.mock to a no-op so that Vitest-only
+# component tests (which use jsdom + vi.mock) do not contaminate bun's
+# module registry when bun discovers and loads them.
+#
+# Use `make test` / `bun run test` (vitest run) for the complete suite.
+# `bun test` runs everything but component tests will fail/skip gracefully.
+
+[test]
+preload = ["./tests/setup-bun.ts"]

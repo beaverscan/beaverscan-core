@@ -1,4 +1,4 @@
-import { unzipSync, strFromU8, FlateError } from "fflate";
+import { unzipSync, strFromU8 } from "fflate";
 
 export type UnzipError =
   | { kind: "corrupt-zip"; message: string }

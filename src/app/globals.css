@@ -60,3 +60,11 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
 }
+
+/* BalanceRow desktop hover — CSS-only so the component stays a server component */
+.balance-row-desktop {
+  transition: background 150ms ease;
+}
+.balance-row-desktop:hover {
+  background: var(--color-surface-elevated);
+}

@@ -46,7 +46,12 @@ export function ThemeToggle(): React.JSX.Element {
     const initial = resolvePreference(stored);
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
 
+    // reason: these calls synchronize with external sources read at mount time
+    // (localStorage + matchMedia), not derived from React state. The rule
+    // react-hooks/set-state-in-effect is a false positive in this pattern.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSystemDark(mq.matches);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPreference(initial);
     applyTheme(initial, mq.matches);
 

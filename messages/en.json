@@ -1,1 +1,106 @@
-{}
+{
+  "hero": {
+    "title": "See what's really happening in your colony.",
+    "subhead": "Drop your .timber save. Get a visual dashboard, drought predictions, and a public link to share. Parsed locally in your browser — your save never leaves your device unless you choose to share it.",
+    "ctaSecondary": "See an example colony"
+  },
+  "landing": {
+    "pillars": {
+      "bottleneck": {
+        "title": "See your bottleneck",
+        "body": "A production heatmap shows exactly which goods are running short and which buildings are sitting idle. Stop guessing, start fixing."
+      },
+      "drought": {
+        "title": "Survive the next drought",
+        "body": "Know your water margin before the drought hits. Beaverscan projects how many days of reserves you have under different rationing scenarios."
+      },
+      "share": {
+        "title": "Share your build",
+        "body": "One click generates a public link with a preview image. Show your colony to friends, post it on Reddit, or save it as a snapshot."
+      }
+    }
+  },
+  "dropzone": {
+    "idle": "Drop your save here or click to select",
+    "hint": "world.timber · up to ~80MB · 4×4 to 256×256 maps",
+    "hover": "Release to analyze",
+    "rejected": "That doesn't look like a .timber file.",
+    "privacyChip": "Parsed in your browser. Nothing uploaded."
+  },
+  "analyze": {
+    "reading": "Reading file…",
+    "decompressing": "Decompressing ZIP…",
+    "parsing": "Parsing world.json…",
+    "computing": "Computing metrics…"
+  },
+  "analyzeError": {
+    "title": "We couldn't open this .timber file",
+    "subtitle": "Try uploading a different save, or open an issue if you think this is a bug.",
+    "cta": "Try another save",
+    "corruptTitle": "This file appears to be corrupted",
+    "corruptBody": "The .timber archive could not be decompressed. The file may be incomplete or was not saved correctly by the game. Try reloading your colony in Timberborn and saving again.",
+    "missingTitle": "No world data found inside the archive",
+    "missingBody": "The .timber file does not contain a valid world.json entry. This can happen with mod-created saves or very old game versions. Try a different save.",
+    "invalidTitle": "This does not look like a Timberborn save",
+    "invalidBody": "The file opened correctly but its contents do not match a Timberborn world file. Make sure you selected a .timber save from your Timberborn saves folder."
+  },
+  "dashboard": {
+    "overview": {
+      "metricPopulation": "Population",
+      "metricDays": "Days played",
+      "metricBuildings": "Buildings built",
+      "balanceTitle": "Production balance",
+      "mapTitle": "Map overview",
+      "loadAnother": "Load another save"
+    }
+  },
+  "versionBanner": {
+    "outdated": "This save uses an outdated game version. Some metrics may be missing.",
+    "experimental": "This save uses a newer game version than supported. Some metrics may be inaccurate.",
+    "unknown": "Game version not recognized. Parsed with best-effort defaults.",
+    "ctaIssue": "Open issue on GitHub"
+  },
+  "emptyState": {
+    "noSaveTitle": "No save loaded yet",
+    "noSaveBody": "Drop a .timber file on the landing page to see your colony dashboard.",
+    "noSaveCta": "Go to landing",
+    "noTerrainTitle": "No terrain data",
+    "noTerrainBody": "This save does not include terrain data. Try loading a different save.",
+    "noBuildingsTitle": "No finished buildings",
+    "noBuildingsBody": "No finished buildings with coordinates were found in this save."
+  },
+  "mapCanvas": {
+    "ariaLabelElevation": "Map view, elevation layer, {x} by {y} tiles",
+    "ariaLabelBuildings": "Map view, buildings layer, {x} by {y} tiles",
+    "tableCaption": "Buildings on map",
+    "tableColBuilding": "Building",
+    "tableColCategory": "Category",
+    "tableColPosition": "Position",
+    "categoryHousing": "Housing",
+    "categoryFood": "Food",
+    "categoryWater": "Water",
+    "categoryWood": "Wood",
+    "categoryIndustry": "Industry",
+    "categoryPower": "Power",
+    "categoryLogistics": "Logistics",
+    "categoryScience": "Science",
+    "categoryOther": "Other",
+    "categoryUnknown": "Unknown"
+  },
+  "sidebar": {
+    "overview": "Overview",
+    "production": "Production",
+    "survival": "Survival",
+    "power": "Power",
+    "map": "Map",
+    "postmortem": "Postmortem",
+    "comingSoon": "Coming soon"
+  },
+  "footer": {
+    "disclaimer": "Beaverscan is an unofficial fan-made tool. Not affiliated with or endorsed by Mechanistry, the makers of Timberborn.",
+    "privacy": "Privacy",
+    "legal": "Legal",
+    "about": "About",
+    "repo": "Source on GitHub"
+  }
+}
