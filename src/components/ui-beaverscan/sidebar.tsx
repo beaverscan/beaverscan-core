@@ -42,8 +42,8 @@ type NavEntry = {
 
 const NAV_ENTRIES: NavEntry[] = [
   { key: "overview", icon: Home, href: "/dashboard", enabled: true },
-  { key: "production", icon: Factory, href: "/dashboard/production", enabled: false },
-  { key: "survival", icon: Droplets, href: "/dashboard/survival", enabled: false },
+  { key: "production", icon: Factory, href: "/dashboard/production", enabled: true },
+  { key: "survival", icon: Droplets, href: "/dashboard/survival", enabled: true },
   { key: "power", icon: Zap, href: "/dashboard/power", enabled: false },
   { key: "map", icon: Map, href: "/dashboard/map", enabled: false },
   { key: "postmortem", icon: Skull, href: "/dashboard/postmortem", enabled: false },

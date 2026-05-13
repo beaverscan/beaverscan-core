@@ -51,7 +51,76 @@
       "metricBuildings": "Buildings built",
       "balanceTitle": "Production balance",
       "mapTitle": "Map overview",
-      "loadAnother": "Load another save"
+      "loadAnother": "Load another save",
+      "noProductionData": "No production data available yet."
+    },
+    "production": {
+      "title": "Production",
+      "empty": {
+        "title": "No save loaded yet",
+        "body": "Drop a .timber file on the landing page to analyze production.",
+        "cta": "Go to landing"
+      },
+      "columns": {
+        "good": "Good",
+        "production": "Prod.",
+        "consumption": "Cons.",
+        "net": "Net",
+        "stock": "Stock",
+        "daysLeft": "Days"
+      },
+      "toggleHideZero": "Hide goods with zero activity",
+      "daysShort": "d",
+      "severity": {
+        "ok": "OK",
+        "warning": "Warning",
+        "critical": "Critical"
+      },
+      "idleHeading": "Idle buildings",
+      "idleCauses": {
+        "paused": "Paused",
+        "no-worker": "No worker",
+        "no-input": "Missing input",
+        "no-power": "No power",
+        "no-recipe": "No recipe"
+      },
+      "idleCount": "{count, plural, one {# building} other {# buildings}}",
+      "idleMore": "+ {count} more",
+      "recommendationsHeading": "Recommendations",
+      "recommendations": {
+        "criticalShortage": "{good} will run out in {days, plural, one {# day} other {# days}}. Build more production.",
+        "lowMargin": "{good} has a low buffer of {days, plural, one {# day} other {# days}}. Consider increasing output.",
+        "idleNoWorker": "{count, plural, one {# building has} other {# buildings have}} no workers assigned.",
+        "powerDeficit": "{count, plural, one {# building is} other {# buildings are}} offline due to power deficit.",
+        "allGood": "Production looks healthy. No critical shortages detected."
+      }
+    },
+    "survival": {
+      "title": "Survival",
+      "empty": {
+        "title": "No save loaded yet",
+        "body": "Drop a .timber file on the landing page to see survival projections.",
+        "cta": "Go to landing"
+      },
+      "gauge": {
+        "aria": "Colony survival margin"
+      },
+      "scenarios": {
+        "short": "Short drought",
+        "long": "Long drought",
+        "badtide": "Badtide"
+      },
+      "scenarioLength": "days",
+      "water": "Water",
+      "food": "Food",
+      "needed": "Needed",
+      "current": "Current stock",
+      "margin": "Margin",
+      "collapseDay": "Collapse day",
+      "collapseSafe": "Safe",
+      "timelineTitle": "30-day projection",
+      "timelineAxisDay": "Day",
+      "timelineAxisStock": "Stock"
     }
   },
   "versionBanner": {

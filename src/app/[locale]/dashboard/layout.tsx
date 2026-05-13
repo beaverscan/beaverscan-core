@@ -1,6 +1,5 @@
 import { setRequestLocale } from "next-intl/server";
 import { routing, type Locale } from "@/i18n/routing";
-import { AppShell } from "@/components/ui-beaverscan/app-shell";
 import { notFound } from "next/navigation";
 
 type DashboardLayoutProps = {
@@ -11,8 +10,11 @@ type DashboardLayoutProps = {
 /**
  * Layout for all /[locale]/dashboard/* routes.
  *
- * Wraps the content in AppShell which provides the 240px fixed sidebar on
- * desktop and the hamburger + Sheet drawer on mobile.
+ * Pass-through layout: each dashboard page provides its own AppShell wrapper
+ * with the appropriate currentSection prop. This avoids hardcoding "overview"
+ * here and allows sidebar highlighting to reflect the active route correctly.
+ *
+ * Responsibilities retained: locale validation + setRequestLocale.
  */
 export default async function DashboardLayout({
   children,
@@ -26,9 +28,5 @@ export default async function DashboardLayout({
 
   setRequestLocale(locale);
 
-  return (
-    <AppShell locale={locale as Locale} currentSection="overview">
-      {children}
-    </AppShell>
-  );
+  return <>{children}</>;
 }

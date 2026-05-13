@@ -9,6 +9,62 @@
 
 import { zipSync, strToU8 } from "fflate";
 
+/** Inventory item injected into the Inventory component of a building. */
+export interface FakeBuildingInventoryItem {
+  /** Good ID string, e.g. "Log", "Water", "Bread". */
+  goodId: string;
+  amount: number;
+}
+
+/** Power data for a building's MechanicalNode component. */
+export interface FakeBuildingPower {
+  /** Hamsterpower consumed. 0 for producers. */
+  input: number;
+  /** Hamsterpower produced. 0 for consumers. */
+  output: number;
+}
+
+/**
+ * Rich building descriptor for the high-level buildings[] helper.
+ * Each field is optional — only specified fields are injected as components.
+ */
+export interface FakeBuildingDescriptor {
+  templateName: string;
+  /** Entity ID override. Auto-generated as "bld-1", "bld-2", … when omitted. */
+  id?: string;
+  /** Buildable.IsFinished. Defaults to true. */
+  finished?: boolean;
+  /** BlockObject.Coordinates. Auto-generated when omitted. */
+  coordinates?: { X: number; Y: number; Z: number };
+  /**
+   * Manufactory.ProductionRecipeId value to inject.
+   * When null or omitted, Manufactory component is NOT injected unless recipeFieldName is set.
+   */
+  recipeId?: string | null;
+  /**
+   * Field name to use for the recipe ID in the Manufactory component.
+   * Defaults to "ProductionRecipeId". Pass "CurrentRecipeId" or "RecipeId" to test fallbacks.
+   */
+  recipeFieldName?: "ProductionRecipeId" | "CurrentRecipeId" | "RecipeId";
+  /**
+   * WorkplaceWorkers component.
+   * - { desired, assigned: number } — both as direct numbers.
+   * - { desired, assignedIds: string[] } — assigned workers as an array of entity IDs.
+   */
+  workers?:
+    | { desired: number; assigned: number }
+    | { desired: number; assignedIds: string[] };
+  /**
+   * Inventory.Storage items injected into the building.
+   * Each item uses the nested { Good: { Id }, Amount } shape.
+   */
+  inventory?: FakeBuildingInventoryItem[];
+  /** MechanicalNode component. When omitted, no MechanicalNode is injected. */
+  power?: FakeBuildingPower;
+  /** Pausable.Paused. When omitted, no Pausable component is injected. */
+  paused?: boolean;
+}
+
 export interface FakeWorldOptions {
   gameVersion?: string;
   mapSize?: { X: number; Y: number };
@@ -48,16 +104,25 @@ export interface FakeWorldOptions {
   heights?: number[] | string;
 
   /**
-   * Injects synthetic building entities into the Entities array.
-   * Each building gets a Buildable component (IsFinished defaults to true)
-   * and a BlockObject component with the given coordinates.
-   * Entity IDs are auto-generated as "bld-1", "bld-2", … when not specified.
+   * Injects WeatherDurationService singleton.
+   * All fields are optional — only provided fields are injected.
    */
-  buildings?: Array<{
-    templateName: string;
-    finished?: boolean;
-    coordinates?: { X: number; Y: number; Z: number };
-  }>;
+  weather?: {
+    isDrought?: boolean;
+    isBadtide?: boolean;
+    cycleDayNumber?: number;
+    cycleLength?: number;
+    droughtDuration?: number;
+  };
+
+  /**
+   * Injects synthetic building entities into the Entities array.
+   * Supports both the legacy simple shape (templateName + finished + coordinates)
+   * and the rich FakeBuildingDescriptor shape with full component control.
+   * Entity IDs are auto-generated as "bld-1", "bld-2", … when not specified.
+   * The low-level `entities` override wins when both are provided.
+   */
+  buildings?: Array<FakeBuildingDescriptor>;
 }
 
 /**
@@ -115,6 +180,17 @@ export function buildFakeWorldJsonText(opts?: FakeWorldOptions): string {
     };
   }
 
+  if (opts?.weather !== undefined) {
+    const w = opts.weather;
+    const svc: Record<string, unknown> = {};
+    if (w.isDrought !== undefined) svc["IsDrought"] = w.isDrought;
+    if (w.isBadtide !== undefined) svc["IsBadtide"] = w.isBadtide;
+    if (w.cycleDayNumber !== undefined) svc["CycleDayNumber"] = w.cycleDayNumber;
+    if (w.cycleLength !== undefined) svc["CycleLength"] = w.cycleLength;
+    if (w.droughtDuration !== undefined) svc["DroughtDuration"] = w.droughtDuration;
+    syntheticSingletons["WeatherDurationService"] = svc;
+  }
+
   // Merge: default < synthetic helpers < explicit caller overrides.
   const singletons: Record<string, unknown> = {
     ...defaultSingletons,
@@ -131,16 +207,68 @@ export function buildFakeWorldJsonText(opts?: FakeWorldOptions): string {
 
   if (opts?.buildings !== undefined) {
     opts.buildings.forEach((bld, idx) => {
-      const id = `bld-${idx + 1}`;
+      const id = bld.id ?? `bld-${idx + 1}`;
       const finished = bld.finished ?? true;
       const coords = bld.coordinates ?? { X: idx, Y: 0, Z: 0 };
+
+      const components: Record<string, unknown> = {
+        Buildable: { IsFinished: finished },
+        BlockObject: { Coordinates: coords },
+      };
+
+      // Manufactory — only when recipeId is explicitly set (string value) or
+      // when recipeFieldName is provided with a non-null recipeId.
+      if (bld.recipeId !== undefined && bld.recipeId !== null) {
+        const fieldName = bld.recipeFieldName ?? "ProductionRecipeId";
+        components["Manufactory"] = { [fieldName]: bld.recipeId };
+      } else if (bld.recipeId === null) {
+        // Explicitly null: inject Manufactory with no recipe field (for no-recipe tests).
+        components["Manufactory"] = {};
+      }
+
+      // WorkplaceWorkers
+      if (bld.workers !== undefined) {
+        const w = bld.workers;
+        if ("assignedIds" in w) {
+          components["WorkplaceWorkers"] = {
+            DesiredWorkers: w.desired,
+            AssignedWorkers: w.assignedIds,
+          };
+        } else {
+          components["WorkplaceWorkers"] = {
+            DesiredWorkers: w.desired,
+            AssignedWorkers: w.assigned,
+          };
+        }
+      }
+
+      // Inventory — stored as nested { Good: { Id }, Amount } shape.
+      if (bld.inventory !== undefined && bld.inventory.length > 0) {
+        components["Inventory"] = {
+          Storage: bld.inventory.map((item) => ({
+            Good: { Id: item.goodId },
+            Amount: item.amount,
+          })),
+        };
+      }
+
+      // MechanicalNode
+      if (bld.power !== undefined) {
+        components["MechanicalNode"] = {
+          PowerInput: bld.power.input,
+          PowerOutput: bld.power.output,
+        };
+      }
+
+      // Pausable
+      if (bld.paused !== undefined) {
+        components["Pausable"] = { Paused: bld.paused };
+      }
+
       syntheticEntities.push({
         Id: id,
         TemplateName: bld.templateName,
-        Components: {
-          Buildable: { IsFinished: finished },
-          BlockObject: { Coordinates: coords },
-        },
+        Components: components,
       });
     });
   }

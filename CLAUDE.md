@@ -31,26 +31,40 @@ Los dos últimos son específicos de BeaverScan. Sus definiciones viven en `.cla
 ## Commands
 
 ```bash
-make dev        # Servidor de desarrollo (localhost:3002)
-make build      # Build de producción
-make lint       # ESLint
-make test       # Vitest (parser + analysis)
-make check-i18n # Verificar paridad de keys entre locales
-make catalog    # Regenerar catálogo de templates desde fixtures
-make content    # Regenerar llms.txt y llms-full.txt
-make clean      # Limpiar .next y caches
-make help       # Listar todos los comandos
+make dev               # Servidor de desarrollo (localhost:3002)
+make build             # Build de producción
+make lint              # ESLint flat config (`eslint .`; `next lint` está deprecado en Next 16)
+make test              # Vitest (parser + world + analysis)
+make check-i18n        # Verificar paridad de keys entre locales
+make catalog           # Regenerar catálogo de templates desde fixtures
+make content           # Regenerar llms.txt y llms-full.txt
+make clean             # Limpiar .next y caches
+make help              # Listar todos los comandos
+bun run lighthouse:local  # Lighthouse mobile + desktop sobre rutas locales (reportes en tests/lighthouse/)
 ```
 
 ## Architecture
 
+### Principios transversales (no negociables)
+
+Toda contribución al core respeta:
+
+- **Arquitectura hexagonal (ports & adapters).** El **dominio** vive en `src/lib/timberborn/` (parser, world, catalog, analysis) y NO depende de React, Next, ni de ningún adapter de UI. `src/app/` y `src/components/` son **adapters** que consumen el dominio. Cualquier import invertido (dominio → UI) es un bug.
+- **DDD ligero.** Cada bounded context tiene tipos propios (Value Objects / Read Models tipados) y un lenguaje ubicuo consistente con la wiki del juego (`ProductionBalance`, `IdleBuilding`, `DroughtScenario`, `SurvivalProjection`, etc.). Los helpers de `world/` actúan como **read-port** del aggregate `WorldFile`.
+- **SOLID.**
+  - SRP: un fichero, una responsabilidad. Preferir carpeta-feature (`analysis/production/`) a fichero monolítico cuando una feature supera ~150 LOC.
+  - OCP: helpers tolerantes a campos opcionales y a futuros componentes del save (fallbacks documentados).
+  - LSP: discriminated unions tipadas, nunca `any`.
+  - ISP: tipos pequeños por feature, no interfaces "god".
+  - DIP: el dominio recibe dependencias por **port** (parámetro tipado), no por import directo del adapter, salvo módulos puramente estáticos (catalog JSON inmutable puede importarse directo cuando es el adapter por defecto).
+
 Stack obligatorio:
 
-- **Next.js 16+** con App Router y `output: "standalone"`.
+- **Next.js 16+** con App Router y `output: "standalone"`. **`src/proxy.ts` reemplaza a `middleware.ts`** (deprecated en Next 16). **`next lint` deprecado** → usar `eslint .` (flat config).
 - **TypeScript estricto** (`strict: true`).
 - **Tailwind CSS v4** con `@theme inline` en `globals.css`. Sin `tailwind.config.js`.
 - **shadcn/ui** vía `components.json`.
-- **next-intl** para i18n con pathnames traducidos.
+- **next-intl** para i18n con pathnames traducidos (pathnames traducidos activan en fase de pulido — semana 11).
 - **Bun** como runtime preferente.
 
 Librerías específicas del dominio:
@@ -74,17 +88,34 @@ src/lib/timberborn/
 │   ├── entities.ts
 │   ├── terrain.ts
 │   └── index.ts
-├── catalog/         # Templates de edificios, recipes, goods
+├── catalog/         # Templates de edificios, recipes, goods (adapter por defecto)
 │   ├── buildings.json
 │   ├── recipes.json
 │   ├── goods.json
 │   └── index.ts     # Tipos + helpers de lookup
-└── analysis/        # Funciones derivadas (puras, sin React)
-    ├── production.ts
-    ├── drought.ts
-    ├── power.ts
-    └── postmortem.ts
+├── world/           # Read-port del aggregate WorldFile. Lectura tolerante con narrowing.
+│   ├── summary.ts   # getPopulation, getColonyDay, getMapSize, countFinishedBuildings, getHeights
+│   ├── buildings.ts # getFinishedBuildingPoints
+│   └── index.ts     # Fachada del read-port. Aquí van helpers extra: workers, recipe, inventory, weather, stock, paused, power deficit.
+└── analysis/        # Domain services puros (sin React). Carpeta-feature por servicio.
+    ├── production/  # compute-balance, detect-idle, suggest-recommendations, ports, types, constants, index
+    ├── drought/     # classify-scenario, project-survival, project-stock, ports, types, constants, index
+    ├── power/       # (semana 7-8) network analysis
+    └── postmortem/  # (semana 7-8) hipótesis causa de muerte
 ```
+
+**Regla de dependencias** (sentido único, vigilada por eslint y review):
+
+```
+src/app/** , src/components/**  ─┐
+                                 ├─►  src/lib/timberborn/analysis/**
+                                 ├─►  src/lib/timberborn/world/**
+                                 ├─►  src/lib/timberborn/catalog/**
+                                 ├─►  src/lib/timberborn/parser/**
+                                 └─►  src/lib/timberborn/types/**
+```
+
+`analysis/` puede importar `world/`, `catalog/`, `types/`. `world/` puede importar `catalog/`, `types/`. **Nunca al revés.** Nunca `analysis/` ni `world/` importan de `src/app` o `src/components`.
 
 ### Internacionalización
 

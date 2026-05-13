@@ -12,8 +12,9 @@
  * stays in this client component.
  */
 
+import { useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { Users, CalendarDays, Building2, Wheat, FolderOpen } from "lucide-react";
+import { Users, CalendarDays, Building2, FolderOpen } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { useWorldStatus, useWorldResult, useWorldActions } from "@/hooks/use-world";
 import { MetricCard } from "@/components/ui-beaverscan/metric-card";
@@ -28,6 +29,10 @@ import {
   countFinishedBuildings,
 } from "@/lib/timberborn/world/summary";
 import { shouldShowVersionBanner } from "@/lib/timberborn/parser/version";
+import {
+  computeProductionBalance,
+  createCatalogPort,
+} from "@/lib/timberborn/analysis/production";
 import type { Locale } from "@/i18n/routing";
 
 type DashboardOverviewProps = {
@@ -45,6 +50,26 @@ export function DashboardOverview({
   const { reset } = useWorldActions();
   const router = useRouter();
 
+  // TOP 4 production balance rows sorted by consumptionPerDay desc.
+  // Computed once per world change. Must be called unconditionally (hooks rule).
+  // Returns empty array when world is null.
+  // reason: domain emits zero-activity entries for recipes with cycleHours=null;
+  // overview hides them so the top-4 always shows meaningful goods.
+  const world = result?.world ?? null;
+  const top4Balance = useMemo(() => {
+    if (world === null) return [];
+    const catalog = createCatalogPort();
+    const balance = computeProductionBalance(world, catalog);
+    return balance
+      .filter(
+        (b) =>
+          b.productionPerDay > 0 ||
+          b.consumptionPerDay > 0 ||
+          b.currentStock > 0
+      )
+      .slice(0, 4);
+  }, [world]);
+
   // ── Empty / not-ready state ────────────────────────────────────────────────
   if (status !== "ready" || result === null) {
     return (
@@ -58,10 +83,11 @@ export function DashboardOverview({
   }
 
   // ── Ready state ────────────────────────────────────────────────────────────
-  const { world, version } = result;
+  // result is non-null here (guarded above). world is safe to access.
+  const { world: safeWorld, version } = result;
 
   // Settlement name — tolerant narrowing (may not exist in all saves)
-  const singletons = world.Singletons as Record<string, unknown>;
+  const singletons = safeWorld.Singletons as Record<string, unknown>;
   const settlementService = singletons["SettlementNameService"];
   let settlementName = "Untitled colony";
   if (
@@ -76,9 +102,9 @@ export function DashboardOverview({
   }
 
   // Derived metrics
-  const population = getPopulation(world);
-  const colonyDay = getColonyDay(world);
-  const buildingCount = countFinishedBuildings(world);
+  const population = getPopulation(safeWorld);
+  const colonyDay = getColonyDay(safeWorld);
+  const buildingCount = countFinishedBuildings(safeWorld);
 
   // Population sublabel — only shown when population data is available
   let populationSublabel: string | undefined;
@@ -200,7 +226,7 @@ export function DashboardOverview({
           ))}
         </div>
 
-        {/* Placeholder rows — real data from analysis-engineer in weeks 5-6 */}
+        {/* TOP 4 production balance rows by consumptionPerDay desc */}
         <div
           style={{
             display: "flex",
@@ -208,34 +234,29 @@ export function DashboardOverview({
             gap: "4px",
           }}
         >
-          <BalanceRow
-            good={{ id: "wheat", displayName: "Wheat", icon: Wheat }}
-            production={0}
-            consumption={0}
-            net={0}
-            daysUntilDepletion={null}
-          />
-          <BalanceRow
-            good={{ id: "water", displayName: "Water" }}
-            production={0}
-            consumption={0}
-            net={0}
-            daysUntilDepletion={null}
-          />
-          <BalanceRow
-            good={{ id: "logs", displayName: "Logs" }}
-            production={0}
-            consumption={0}
-            net={0}
-            daysUntilDepletion={null}
-          />
-          <BalanceRow
-            good={{ id: "planks", displayName: "Planks" }}
-            production={0}
-            consumption={0}
-            net={0}
-            daysUntilDepletion={null}
-          />
+          {top4Balance.length > 0 ? (
+            top4Balance.map((b) => (
+              <BalanceRow
+                key={b.goodId}
+                good={{ id: b.goodId, displayName: b.goodId }}
+                production={b.productionPerDay}
+                consumption={b.consumptionPerDay}
+                net={b.netPerDay}
+                daysUntilDepletion={b.daysUntilEmpty}
+              />
+            ))
+          ) : (
+            <p
+              style={{
+                fontFamily: "var(--font-sans)",
+                fontSize: "0.875rem",
+                color: "var(--color-text-muted)",
+                padding: "8px 12px",
+              }}
+            >
+              {t("noProductionData")}
+            </p>
+          )}
         </div>
       </section>
 
@@ -262,7 +283,7 @@ export function DashboardOverview({
             overflow: "hidden",
           }}
         >
-          <MapCanvas world={world} layer="buildings" />
+          <MapCanvas world={safeWorld} layer="buildings" />
         </div>
       </section>
     </div>

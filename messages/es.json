@@ -51,7 +51,76 @@
       "metricBuildings": "Edificios construidos",
       "balanceTitle": "Balance de producción",
       "mapTitle": "Vista del mapa",
-      "loadAnother": "Cargar otro guardado"
+      "loadAnother": "Cargar otro guardado",
+      "noProductionData": "__TODO_ES__: No production data available yet."
+    },
+    "production": {
+      "title": "Producción",
+      "empty": {
+        "title": "__TODO_ES__: No save loaded yet",
+        "body": "__TODO_ES__: Drop a .timber file on the landing page to analyze production.",
+        "cta": "Ir al inicio"
+      },
+      "columns": {
+        "good": "Recurso",
+        "production": "Prod.",
+        "consumption": "Cons.",
+        "net": "Neto",
+        "stock": "Stock",
+        "daysLeft": "Días"
+      },
+      "toggleHideZero": "Ocultar recursos sin actividad",
+      "daysShort": "d",
+      "severity": {
+        "ok": "OK",
+        "warning": "Aviso",
+        "critical": "Crítico"
+      },
+      "idleHeading": "Edificios inactivos",
+      "idleCauses": {
+        "paused": "En pausa",
+        "no-worker": "Sin trabajador",
+        "no-input": "__TODO_ES__: Missing input",
+        "no-power": "Sin energía",
+        "no-recipe": "__TODO_ES__: No recipe"
+      },
+      "idleCount": "{count, plural, one {# edificio} other {# edificios}}",
+      "idleMore": "+ {count} más",
+      "recommendationsHeading": "Recomendaciones",
+      "recommendations": {
+        "criticalShortage": "__TODO_ES__: {good} will run out in {days, plural, one {# day} other {# days}}. Build more production.",
+        "lowMargin": "__TODO_ES__: {good} has a low buffer of {days, plural, one {# day} other {# days}}. Consider increasing output.",
+        "idleNoWorker": "__TODO_ES__: {count, plural, one {# building has} other {# buildings have}} no workers assigned.",
+        "powerDeficit": "__TODO_ES__: {count, plural, one {# building is} other {# buildings are}} offline due to power deficit.",
+        "allGood": "__TODO_ES__: Production looks healthy. No critical shortages detected."
+      }
+    },
+    "survival": {
+      "title": "Supervivencia",
+      "empty": {
+        "title": "__TODO_ES__: No save loaded yet",
+        "body": "__TODO_ES__: Drop a .timber file on the landing page to see survival projections.",
+        "cta": "Ir al inicio"
+      },
+      "gauge": {
+        "aria": "__TODO_ES__: Colony survival margin"
+      },
+      "scenarios": {
+        "short": "Sequía corta",
+        "long": "Sequía larga",
+        "badtide": "Badtide"
+      },
+      "scenarioLength": "días",
+      "water": "Agua",
+      "food": "Comida",
+      "needed": "Necesario",
+      "current": "Stock actual",
+      "margin": "Margen",
+      "collapseDay": "Día de colapso",
+      "collapseSafe": "Seguro",
+      "timelineTitle": "Proyección 30 días",
+      "timelineAxisDay": "Día",
+      "timelineAxisStock": "Stock"
     }
   },
   "versionBanner": {

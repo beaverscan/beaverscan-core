@@ -6,16 +6,17 @@
  * Audited URLs:
  *   1. Landing page (/en/) — does not require store state.
  *   2. Dashboard empty state (/en/dashboard) — store is idle (EmptyState shown).
+ *   3. Production dashboard empty state (/en/dashboard/production) — EmptyState shown.
+ *   4. Survival dashboard empty state (/en/dashboard/survival) — EmptyState shown.
  *
- * NOTE: The dashboard "with save" experience (after a .timber file is analyzed)
- * requires hydrating the Zustand store via the client-side parser. That scenario
- * cannot be tested headlessly without a more sophisticated setup (URL-encoded
- * fixture, service worker injection, or playwright fixture). This is documented
- * in PLAN.md §8 and will be measured in week 11 dogfooding.
+ * All dashboard routes are measured with an empty Zustand store (no save loaded).
+ * This is intentional for CI/smoke Lighthouse runs. Measuring the loaded-state
+ * experience requires a save fixture injected into the store and is deferred to
+ * week 11 dogfooding (PLAN.md §8).
  *
- * Thresholds (week 3-4):
- *   Performance + Accessibility must each be >= 80.
- *   (Week 11 target raises this to >= 90.)
+ * Thresholds (week 5-6):
+ *   Performance >= 80, Accessibility >= 80, Best Practices >= 80, SEO >= 80.
+ *   (Week 11 target raises all to >= 90.)
  *
  * Usage:
  *   bun run lighthouse:local
@@ -39,6 +40,8 @@ const REPORTS_DIR = path.resolve(ROOT, "tests/lighthouse");
 const PORT = 3088; // Use a non-default port so we don't conflict with dev server.
 const THRESHOLD_PERF = 80;
 const THRESHOLD_A11Y = 80;
+const THRESHOLD_BEST_PRACTICES = 80;
+const THRESHOLD_SEO = 80;
 
 interface LighthouseResult {
   url: string;
@@ -140,13 +143,17 @@ function printResult(r: LighthouseResult): void {
   console.log(
     `    Accessibility:  ${r.accessibility}${fail(r.accessibility, THRESHOLD_A11Y)}`
   );
-  console.log(`    Best Practices: ${r.bestPractices}`);
-  console.log(`    SEO:            ${r.seo}`);
+  console.log(
+    `    Best Practices: ${r.bestPractices}${fail(r.bestPractices, THRESHOLD_BEST_PRACTICES)}`
+  );
+  console.log(`    SEO:            ${r.seo}${fail(r.seo, THRESHOLD_SEO)}`);
 }
 
 async function main(): Promise<void> {
   console.log("Lighthouse local audit — beaverscan-core");
-  console.log(`Thresholds: Performance >= ${THRESHOLD_PERF}, Accessibility >= ${THRESHOLD_A11Y}`);
+  console.log(
+    `Thresholds: Performance >= ${THRESHOLD_PERF}, Accessibility >= ${THRESHOLD_A11Y}, Best Practices >= ${THRESHOLD_BEST_PRACTICES}, SEO >= ${THRESHOLD_SEO}`
+  );
   console.log("");
 
   // Check that the .next/standalone output exists (requires `bun run build` first).
@@ -217,6 +224,26 @@ async function main(): Promise<void> {
       { path: "/en/", form: "desktop", name: "landing-desktop" },
       { path: "/en/dashboard", form: "mobile", name: "dashboard-empty-mobile" },
       { path: "/en/dashboard", form: "desktop", name: "dashboard-empty-desktop" },
+      {
+        path: "/en/dashboard/production",
+        form: "mobile",
+        name: "production-empty-mobile",
+      },
+      {
+        path: "/en/dashboard/production",
+        form: "desktop",
+        name: "production-empty-desktop",
+      },
+      {
+        path: "/en/dashboard/survival",
+        form: "mobile",
+        name: "survival-empty-mobile",
+      },
+      {
+        path: "/en/dashboard/survival",
+        form: "desktop",
+        name: "survival-empty-desktop",
+      },
     ];
 
     for (const audit of audits) {
@@ -243,6 +270,16 @@ async function main(): Promise<void> {
           );
           hasFailure = true;
         }
+        if (result.bestPractices < THRESHOLD_BEST_PRACTICES) {
+          console.error(
+            `  FAIL: Best Practices ${result.bestPractices} < ${THRESHOLD_BEST_PRACTICES}`
+          );
+          hasFailure = true;
+        }
+        if (result.seo < THRESHOLD_SEO) {
+          console.error(`  FAIL: SEO ${result.seo} < ${THRESHOLD_SEO}`);
+          hasFailure = true;
+        }
       } catch (err) {
         console.error(`  ERROR auditing ${audit.path} (${audit.form}): ${err}`);
         hasFailure = true;
@@ -255,13 +292,23 @@ async function main(): Promise<void> {
     await new Promise((r) => setTimeout(r, 500));
   }
 
-  console.log("\nSummary:");
+  console.log("\nSummary table:");
+  console.log(
+    "  Route                              Form     Perf  A11y  BestP  SEO"
+  );
+  console.log(
+    "  ─────────────────────────────────  ───────  ────  ────  ─────  ───"
+  );
   for (const r of results) {
     const slug = r.url.replace(`http://localhost:${PORT}`, "");
-    const perfStatus = r.performance >= THRESHOLD_PERF ? "PASS" : "FAIL";
-    const a11yStatus = r.accessibility >= THRESHOLD_A11Y ? "PASS" : "FAIL";
+    const perfMark = r.performance >= THRESHOLD_PERF ? "" : " [FAIL]";
+    const a11yMark = r.accessibility >= THRESHOLD_A11Y ? "" : " [FAIL]";
+    const bpMark = r.bestPractices >= THRESHOLD_BEST_PRACTICES ? "" : " [FAIL]";
+    const seoMark = r.seo >= THRESHOLD_SEO ? "" : " [FAIL]";
+    const slugPad = slug.padEnd(33);
+    const formPad = r.form.padEnd(7);
     console.log(
-      `  ${slug} (${r.form}): perf=${r.performance} [${perfStatus}]  a11y=${r.accessibility} [${a11yStatus}]`
+      `  ${slugPad}  ${formPad}  ${String(r.performance).padStart(3)}${perfMark}  ${String(r.accessibility).padStart(3)}${a11yMark}  ${String(r.bestPractices).padStart(4)}${bpMark}  ${String(r.seo).padStart(3)}${seoMark}`
     );
   }
 

@@ -1,0 +1,8 @@
+{
+  "url": "http://localhost:3088/en/dashboard/production",
+  "form": "mobile",
+  "performance": 93,
+  "accessibility": 100,
+  "bestPractices": 100,
+  "seo": 100
+}
