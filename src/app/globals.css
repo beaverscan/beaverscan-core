@@ -1,26 +1,62 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Paleta light (default) */
+  --color-bg:               #F7F3EC;
+  --color-surface:          #FFFFFF;
+  --color-surface-elevated: #FBF7EF;
+  --color-text:             #1F1A14;
+  --color-text-muted:       #5A4F42;
+  --color-border:           #E4DCCC;
+
+  /* Acentos (light + dark comparten los mismos valores) */
+  --color-primary:          #7A4A1F;
+  --color-primary-hover:    #915A28;
+  --color-secondary:        #1F6F8B;
+  --color-accent:           #3F7D3F;
+  --color-warning:          #C2701C;
+  --color-danger:           #B0382C;
+
+  /* Tipografia — las CSS vars de next/font/google se inyectan en <html> */
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans:    var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono:    var(--font-jetbrains-mono), ui-monospace, "SF Mono", monospace;
+
+  /* Geometria */
+  --radius-card:  12px;
+  --radius-input: 8px;
+  --radius-chip:  6px;
+  --radius-pill:  999px;
+
+  /* Sombra unica de elevacion */
+  --shadow-elev:
+    0 1px 2px rgba(31, 26, 20, 0.06),
+    0 8px 24px rgba(31, 26, 20, 0.06);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Modo oscuro via data-attribute para control explicito con localStorage */
+[data-theme="dark"] {
+  --color-bg:               #15110C;
+  --color-surface:          #1F1A13;
+  --color-surface-elevated: #2A2218;
+  --color-text:             #F2EADB;
+  --color-text-muted:       #A89A82;
+  --color-border:           #3A2F22;
+}
+
+/* Reduccion de movimiento — desactiva transiciones largas y animaciones */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
 }

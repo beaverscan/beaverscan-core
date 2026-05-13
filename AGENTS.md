@@ -33,7 +33,7 @@ Los dos últimos son específicos de BeaverScan. Sus definiciones viven en `.cla
 ## Commands
 
 ```bash
-make dev        # Servidor de desarrollo (localhost:3000)
+make dev        # Servidor de desarrollo (localhost:3002)
 make build      # Build de producción
 make lint       # ESLint
 make test       # Vitest (parser + analysis)

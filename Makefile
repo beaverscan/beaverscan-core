@@ -16,7 +16,7 @@ help: ## Show this help.
 install: ## Install dependencies.
 	$(INSTALL)
 
-dev: ## Start the development server on http://localhost:3000.
+dev: ## Start the development server on http://localhost:3002.
 	$(RUN) dev
 
 build: ## Production build (standalone output).

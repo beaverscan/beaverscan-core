@@ -1,0 +1,468 @@
+[
+  {
+    "templateName": "Lodge",
+    "category": "housing",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": [{ "goodId": "Log", "amount": 12 }],
+    "scienceCost": 0
+  },
+  {
+    "templateName": "DoubleLodge",
+    "category": "housing",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": [{ "goodId": "Log", "amount": 20 }],
+    "scienceCost": 150
+  },
+  {
+    "templateName": "TripleLodge",
+    "category": "housing",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": [{ "goodId": "Log", "amount": 35 }],
+    "scienceCost": 250
+  },
+  {
+    "templateName": "EfficientFarmhouse",
+    "category": "food",
+    "factions": ["Folktails"],
+    "workers": 3,
+    "powerHp": 0,
+    "buildCost": [{ "goodId": "Log", "amount": 25 }],
+    "scienceCost": 500
+  },
+  {
+    "templateName": "AquaticFarmhouse",
+    "category": "food",
+    "factions": ["Folktails"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "Bakery",
+    "category": "food",
+    "factions": ["Folktails"],
+    "workers": 1,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "Grill",
+    "category": "food",
+    "factions": ["Folktails"],
+    "workers": 1,
+    "powerHp": null,
+    "buildCost": [{ "goodId": "Log", "amount": 25 }],
+    "scienceCost": null
+  },
+  {
+    "templateName": "Gristmill",
+    "category": "food",
+    "factions": ["Folktails"],
+    "workers": 1,
+    "powerHp": 60,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "Beehive",
+    "category": "food",
+    "factions": ["Folktails"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "WaterPump",
+    "category": "water",
+    "factions": ["Folktails"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": [{ "goodId": "Log", "amount": 12 }],
+    "scienceCost": 0
+  },
+  {
+    "templateName": "LargeWaterPump",
+    "category": "water",
+    "factions": ["Folktails"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "BadwaterRig",
+    "category": "water",
+    "factions": ["Folktails"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "LumberjackFlag",
+    "category": "wood",
+    "factions": ["Folktails"],
+    "workers": 1,
+    "powerHp": 0,
+    "buildCost": null,
+    "scienceCost": 0
+  },
+  {
+    "templateName": "Forester",
+    "category": "wood",
+    "factions": ["Folktails", "IronTeeth"],
+    "workers": 1,
+    "powerHp": 0,
+    "buildCost": [
+      { "goodId": "Log", "amount": 10 },
+      { "goodId": "Plank", "amount": 7 }
+    ],
+    "scienceCost": 30
+  },
+  {
+    "templateName": "LumberMill",
+    "category": "wood",
+    "factions": ["Folktails"],
+    "workers": 1,
+    "powerHp": 50,
+    "buildCost": null,
+    "scienceCost": 0
+  },
+  {
+    "templateName": "WoodWorkshop",
+    "category": "wood",
+    "factions": ["Folktails"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "Smelter",
+    "category": "industry",
+    "factions": ["Folktails", "IronTeeth"],
+    "workers": 1,
+    "powerHp": 200,
+    "buildCost": null,
+    "scienceCost": 300
+  },
+  {
+    "templateName": "GearWorkshop",
+    "category": "industry",
+    "factions": ["Folktails", "IronTeeth"],
+    "workers": 1,
+    "powerHp": 120,
+    "buildCost": null,
+    "scienceCost": 100
+  },
+  {
+    "templateName": "TappersShack",
+    "category": "industry",
+    "factions": ["Folktails", "IronTeeth"],
+    "workers": 1,
+    "powerHp": 0,
+    "buildCost": [
+      { "goodId": "Log", "amount": 20 },
+      { "goodId": "Plank", "amount": 20 },
+      { "goodId": "Gear", "amount": 10 }
+    ],
+    "scienceCost": 500
+  },
+  {
+    "templateName": "Mine",
+    "category": "industry",
+    "factions": ["Folktails"],
+    "workers": 10,
+    "powerHp": null,
+    "buildCost": [
+      { "goodId": "Log", "amount": 250 },
+      { "goodId": "Gear", "amount": 350 },
+      { "goodId": "TreatedPlank", "amount": 200 }
+    ],
+    "scienceCost": 4000
+  },
+  {
+    "templateName": "PowerWheel",
+    "category": "power",
+    "factions": ["Folktails"],
+    "workers": 1,
+    "powerHp": null,
+    "buildCost": [{ "goodId": "Log", "amount": 20 }],
+    "scienceCost": 0
+  },
+  {
+    "templateName": "WaterWheel",
+    "category": "power",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": [{ "goodId": "Log", "amount": 50 }],
+    "scienceCost": 0
+  },
+  {
+    "templateName": "WindTurbine",
+    "category": "power",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": [
+      { "goodId": "Log", "amount": 20 },
+      { "goodId": "Plank", "amount": 20 }
+    ],
+    "scienceCost": 120
+  },
+  {
+    "templateName": "Rowhouse",
+    "category": "housing",
+    "factions": ["IronTeeth"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": [{ "goodId": "Log", "amount": 20 }],
+    "scienceCost": 180
+  },
+  {
+    "templateName": "Farmhouse",
+    "category": "food",
+    "factions": ["IronTeeth"],
+    "workers": 2,
+    "powerHp": 0,
+    "buildCost": [{ "goodId": "Log", "amount": 20 }],
+    "scienceCost": 500
+  },
+  {
+    "templateName": "HydroponicGarden",
+    "category": "food",
+    "factions": ["IronTeeth"],
+    "workers": 1,
+    "powerHp": 0,
+    "buildCost": [
+      { "goodId": "Plank", "amount": 20 },
+      { "goodId": "Gear", "amount": 10 },
+      { "goodId": "MetalParts", "amount": 5 }
+    ],
+    "scienceCost": 200
+  },
+  {
+    "templateName": "Fermenter",
+    "category": "food",
+    "factions": ["IronTeeth"],
+    "workers": 1,
+    "powerHp": 50,
+    "buildCost": [{ "goodId": "Log", "amount": 25 }],
+    "scienceCost": null
+  },
+  {
+    "templateName": "OilPress",
+    "category": "food",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "FoodFactory",
+    "category": "food",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "DeepWaterPump",
+    "category": "water",
+    "factions": ["IronTeeth"],
+    "workers": 1,
+    "powerHp": null,
+    "buildCost": [{ "goodId": "Log", "amount": 12 }],
+    "scienceCost": 0
+  },
+  {
+    "templateName": "DeepBadwaterPump",
+    "category": "water",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "BadwaterDischarge",
+    "category": "water",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "IndustrialLumberMill",
+    "category": "wood",
+    "factions": ["IronTeeth"],
+    "workers": 2,
+    "powerHp": 75,
+    "buildCost": null,
+    "scienceCost": 0
+  },
+  {
+    "templateName": "Metalsmith",
+    "category": "industry",
+    "factions": ["IronTeeth"],
+    "workers": 1,
+    "powerHp": 0,
+    "buildCost": [
+      { "goodId": "Plank", "amount": 30 },
+      { "goodId": "ScrapMetal", "amount": 10 }
+    ],
+    "scienceCost": 150
+  },
+  {
+    "templateName": "Numbercruncher",
+    "category": "industry",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "LargePowerWheel",
+    "category": "power",
+    "factions": ["IronTeeth"],
+    "workers": 4,
+    "powerHp": null,
+    "buildCost": [{ "goodId": "Log", "amount": 50 }],
+    "scienceCost": 0
+  },
+  {
+    "templateName": "LargeWaterWheel",
+    "category": "power",
+    "factions": ["IronTeeth"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "SteamEngine",
+    "category": "power",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": [
+      { "goodId": "Log", "amount": 20 },
+      { "goodId": "Gear", "amount": 25 },
+      { "goodId": "MetalParts", "amount": 40 }
+    ],
+    "scienceCost": 400
+  },
+  {
+    "templateName": "BreedingPod",
+    "category": "other",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "AdvancedBreedingPod",
+    "category": "other",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "DecontaminationPod",
+    "category": "other",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "DoubleShower",
+    "category": "other",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "LargeIndustrialPile",
+    "category": "logistics",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "TubewaySystem",
+    "category": "logistics",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "VerticalTubeway",
+    "category": "logistics",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "ChargingStation",
+    "category": "other",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "ControlTower",
+    "category": "other",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "BotAssembler",
+    "category": "industry",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "BotPartFactory",
+    "category": "industry",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  }
+]

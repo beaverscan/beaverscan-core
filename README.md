@@ -40,7 +40,7 @@ bun install
 make dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3002`.
 
 To analyze your own save, the file lives at:
 
