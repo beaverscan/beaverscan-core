@@ -10,6 +10,7 @@ import {
   getBuilding,
   listRecipesForBuilding,
   getGood,
+  resolveRecipeForBuilding,
 } from "../../catalog";
 
 export type { Recipe, Building, Good };
@@ -27,6 +28,12 @@ export interface CatalogPort {
   listRecipesForBuilding(templateName: string): readonly Recipe[];
   /** Returns the Good with the given id, or null if not found. */
   getGood(id: string): Good | null;
+  /**
+   * Resolves a recipe given a raw 1.0 save buildingTemplate and saveRecipeId.
+   * Strips faction suffix from buildingTemplate and constructs the canonical
+   * "<Building>.<RecipeId>" key before lookup. Falls back to suffix search.
+   */
+  resolveRecipeForBuilding(buildingTemplate: string, saveRecipeId: string): Recipe | null;
 }
 
 /**
@@ -37,13 +44,11 @@ export interface CatalogPort {
  * reason: keep adapter optional and test-mockable per DIP.
  */
 export function createCatalogPort(): CatalogPort {
-  // Import the catalog functions directly — they are already indexed as Maps in
-  // catalog/index.ts so all operations are O(1). Static import is safe here because
-  // catalog JSON is truly immutable and has no side effects.
   return {
     getRecipe,
     getBuilding,
     listRecipesForBuilding,
     getGood,
+    resolveRecipeForBuilding,
   };
 }

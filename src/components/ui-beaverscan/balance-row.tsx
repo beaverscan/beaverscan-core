@@ -40,11 +40,18 @@ type BalanceRowProps = {
   daysUntilDepletion: number | null;
 };
 
+// Rounds to at most 2 decimals and strips trailing zeros so integers stay
+// integer-looking (e.g. 1664 → "1664", 219.8974... → "219.9", 320 → "320").
+function fmtNumber(n: number): string {
+  if (Number.isInteger(n)) return String(n);
+  return n.toFixed(2).replace(/\.?0+$/, "");
+}
+
 function formatDays(days: number | null, net: number): string {
   if (days === null) {
     return net >= 0 ? "∞" : "0d";
   }
-  return `${days}d`;
+  return `${fmtNumber(days)}d`;
 }
 
 function netColor(net: number): string {
@@ -112,12 +119,12 @@ export function BalanceRow({
 
         {/* Production */}
         <div style={{ ...MONO, color: "var(--color-text-muted)", textAlign: "right" }}>
-          {production}
+          {fmtNumber(production)}
         </div>
 
         {/* Consumption */}
         <div style={{ ...MONO, color: "var(--color-text-muted)", textAlign: "right" }}>
-          {consumption}
+          {fmtNumber(consumption)}
         </div>
 
         {/* Net */}
@@ -129,7 +136,7 @@ export function BalanceRow({
             textAlign: "right",
           }}
         >
-          {netPrefix(net)}{net}
+          {netPrefix(net)}{fmtNumber(net)}
         </div>
 
         {/* Days */}
@@ -193,11 +200,11 @@ export function BalanceRow({
             gap: "4px 12px",
           }}
         >
-          <MobileStat label="Production" value={String(production)} />
-          <MobileStat label="Consumption" value={String(consumption)} />
+          <MobileStat label="Production" value={fmtNumber(production)} />
+          <MobileStat label="Consumption" value={fmtNumber(consumption)} />
           <MobileStat
             label="Net"
-            value={`${netPrefix(net)}${net}`}
+            value={`${netPrefix(net)}${fmtNumber(net)}`}
             valueColor={netColor(net)}
           />
           <MobileStat

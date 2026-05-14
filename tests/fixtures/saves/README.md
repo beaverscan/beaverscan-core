@@ -9,48 +9,97 @@ All files here are anonymized Timberborn `.timber` archives. No file in this dir
 
 ## Status
 
-No fixtures have been committed yet. The user will copy `.timber` files from Steam Cloud
-into `raw/` and run the anonymization script. See "How to add a fixture" below.
+4 fixtures committed as of 2026-05-14. All from the same user session: faction Folktails,
+map Oasis (256x256), vanilla 1.0 (no mods). They cover early, mid, and late game plus
+an autosave. Additional map sizes and factions are still needed — see Planned fixture table.
 
 ---
 
-## Planned fixture table
-
-The distribution targets from the QA spec. Add a row and check the box when a fixture
-lands.
+## Anonymized fixture table
 
 | Filename | Map size | Category | Status | Origin | Anonymized |
 |---|---|---|---|---|---|
-| `valley-4x4-healthy.timber` | 4x4 | small map | planned | TBD | — |
-| `plateau-4x4-healthy.timber` | 4x4 | small map | planned | TBD | — |
-| `island-4x4-healthy.timber` | 4x4 | small map | planned | TBD | — |
-| `valley-64x64-healthy.timber` | 64x64 | early game | planned | TBD | — |
-| `plateau-64x64-healthy.timber` | 64x64 | early game | planned | TBD | — |
-| `canyon-64x64-healthy.timber` | 64x64 | early game | planned | TBD | — |
-| `badlands-64x64-healthy.timber` | 64x64 | early game | planned | TBD | — |
-| `waterfall-64x64-healthy.timber` | 64x64 | early game | planned | TBD | — |
-| `valley-128x128-healthy.timber` | 128x128 | mid-late game | planned | TBD | — |
-| `plateau-128x128-healthy.timber` | 128x128 | mid-late game | planned | TBD | — |
-| `canyon-128x128-healthy.timber` | 128x128 | mid-late game | planned | TBD | — |
-| `badlands-128x128-healthy.timber` | 128x128 | mid-late game | planned | TBD | — |
-| `valley-128x128-drought.timber` | 128x128 | drought active | planned | TBD | — |
-| `valley-128x128-badtide.timber` | 128x128 | badtide active | planned | TBD | — |
-| `canyon-128x128-healthy.timber` | 128x128 | mid-late game | planned | TBD | — |
-| `plateau-128x128-healthy-b.timber` | 128x128 | mid-late game | planned | TBD | — |
-| `valley-256x256-healthy.timber` | 256x256 | max size | planned | TBD | — |
-| `plateau-256x256-healthy.timber` | 256x256 | max size | planned | TBD | — |
-| `canyon-256x256-healthy.timber` | 256x256 | max size | planned | TBD | — |
-| `badlands-256x256-healthy.timber` | 256x256 | max size | planned | TBD | — |
-| `valley-128x128-dead.timber` | 128x128 | dead colony | planned | TBD | — |
-| `plateau-128x128-dead.timber` | 128x128 | dead colony | planned | TBD | — |
-| `valley-64x64-mods.timber` | 64x64 | unknown entities (mods) | planned | TBD | — |
-| `canyon-128x128-mods.timber` | 128x128 | unknown entities (mods) | planned | TBD | — |
-| `valley-old-version.timber` | varies | incompatible (old version) | planned | TBD | — |
-| `valley-future-version.timber` | varies | incompatible (new version) | planned | TBD | — |
-| `corrupted-truncated.timber` | — | corrupt (intentional) | planned | generated | — |
+| `oasis-256-early-day53.timber` | 256x256 | early game (Day 53) | done | self | 2026-05-14 |
+| `oasis-256-mid-day285.timber` | 256x256 | mid game (Day 285) | done | self | 2026-05-14 |
+| `oasis-256-late-day510.timber` | 256x256 | late game (Day 510) | done | self | 2026-05-14 |
+| `oasis-256-autosave-cycle26.timber` | 256x256 | autosave (Cycle 26, Day 6) | done | self | 2026-05-14 |
 
-Minimum for parser tests to go green (not skipped): at least one of the 128x128 healthy
-fixtures.
+Notes on the 4 existing fixtures:
+- GameVersion: `1.0.12.6-e293177-sw` (early + mid) and `1.0.13.0-1e60728-sw` (late + autosave).
+- Faction: Folktails only. IronTeeth saves still needed.
+- Map: Oasis (official map, name is not PII).
+- No mods (`Mods: []` in save_metadata).
+- late and autosave cover the same in-game moment (Day 510, Cycle 26 Day 6) — useful for
+  determinism checks.
+
+---
+
+## Planned fixture table (still needed)
+
+The distribution targets from the QA spec.
+
+| Filename | Map size | Category | Status | Origin |
+|---|---|---|---|---|
+| `valley-4x4-healthy.timber` | 4x4 | small map | planned | TBD |
+| `plateau-4x4-healthy.timber` | 4x4 | small map | planned | TBD |
+| `island-4x4-healthy.timber` | 4x4 | small map | planned | TBD |
+| `valley-64x64-healthy.timber` | 64x64 | early game | planned | TBD |
+| `plateau-64x64-healthy.timber` | 64x64 | early game | planned | TBD |
+| `canyon-64x64-healthy.timber` | 64x64 | early game | planned | TBD |
+| `badlands-64x64-healthy.timber` | 64x64 | early game | planned | TBD |
+| `waterfall-64x64-healthy.timber` | 64x64 | early game | planned | TBD |
+| `valley-128x128-healthy.timber` | 128x128 | mid-late game | planned | TBD |
+| `plateau-128x128-healthy.timber` | 128x128 | mid-late game | planned | TBD |
+| `canyon-128x128-healthy.timber` | 128x128 | mid-late game | planned | TBD |
+| `badlands-128x128-healthy.timber` | 128x128 | mid-late game | planned | TBD |
+| `valley-128x128-drought.timber` | 128x128 | drought active | planned | TBD |
+| `valley-128x128-badtide.timber` | 128x128 | badtide active | planned | TBD |
+| `valley-128x128-dead.timber` | 128x128 | dead colony | planned | TBD |
+| `plateau-128x128-dead.timber` | 128x128 | dead colony | planned | TBD |
+| `valley-64x64-mods.timber` | 64x64 | unknown entities (mods) | planned | TBD |
+| `canyon-128x128-mods.timber` | 128x128 | unknown entities (mods) | planned | TBD |
+| `valley-old-version.timber` | varies | incompatible (old version) | planned | TBD |
+| `valley-future-version.timber` | varies | incompatible (new version) | planned | TBD |
+| `corrupted-truncated.timber` | — | corrupt (intentional) | planned | generated |
+| `ironteeth-256x256-healthy.timber` | 256x256 | IronTeeth faction | planned | TBD |
+
+Minimum for parser tests to go green (not skipped): at least one healthy fixture.
+(Already met by the 4 oasis-256 fixtures above.)
+
+---
+
+## Anonymizer rules (scripts/anonymize-save.ts)
+
+Confirmed against real Timberborn 1.0.x saves. Run with:
+
+```bash
+bun run scripts/anonymize-save.ts <input.timber> <output.timber> [flags]
+```
+
+### Default rules (always active)
+
+| Field | Location | Action |
+|---|---|---|
+| `Timestamp` | `world.json` top-level | Replaced with `"2026-01-01 00:00:00"` |
+| `Timestamp` | `save_metadata.json` | Replaced with `"01/01/2026 00:00:00"` |
+
+### Optional flags
+
+| Flag | What it does |
+|---|---|
+| `--scrub-beaver-names` | Replaces every `Components.NamedEntity.EntityName` with `"Beaver"`. Also clears `Singletons.BeaverNameService.Names` to `[]`. Beaver names are game-generated pool names, not PII by default — use this flag for the paranoid case. |
+| `--scrub-behavior-logs` | Replaces every `Components.BehaviorManager.TimestampedBehaviorLog` with `[]`. Log entries contain relative day-progress counters (e.g. `"WanderRootBehavior 53.75"`), not wall-clock times — generally not PII, but available if needed. |
+
+### Fields NOT anonymized (documented reasoning)
+
+- `version.txt` — game version string, not PII.
+- `world.GameVersion` — game version, not PII.
+- `save_thumbnail.jpg` — retained for realism; vanilla maps have no faces or user-identifying text.
+- `Singletons.MapNameService.Name` — name of an official map ("Oasis", etc.), not PII.
+- `Singletons.FactionService.Id` — faction choice ("Folktails" / "IronTeeth"), not PII.
+- `Singletons.GameCycleService`, `DayNightCycle`, `MapSize` — game state, not PII.
+- No filesystem paths, Steam IDs, or Discord IDs found in vanilla 1.0 saves.
+- `Singletons.SettlementNameService` — does not exist in 1.0 saves; rule removed.
 
 ---
 
@@ -63,10 +112,11 @@ fixtures.
      tests/fixtures/saves/raw/<original.timber> \
      tests/fixtures/saves/<target-name>.timber
    ```
-3. Verify the output log shows the expected fields were stripped.
-4. Update the table above: add a row with origin (Discord username, Workshop ID,
-   or "self") and the anonymization date (YYYY-MM-DD).
-5. Commit only the anonymized file. Never commit anything inside `raw/`.
+3. Verify the output log shows `world.Timestamp replaced: 1` and `save_metadata.Timestamp replaced: 1`.
+4. Optionally pass `--scrub-beaver-names` if the save contains manually edited beaver names.
+5. Update the Anonymized fixture table above: add a row with origin and the date `YYYY-MM-DD`.
+6. Add a comment to the file header if needed: `// origin: discord-user-xxx, anonymized 2026-mm-dd`.
+7. Commit only the anonymized file. Never commit anything inside `raw/`.
 
 ---
 
@@ -75,24 +125,23 @@ fixtures.
 The `corrupted-truncated.timber` fixture is produced by truncating a healthy save to 50%
 of its byte length. This simulates a mid-write failure or a download cut short.
 
-Once `valley-64x64-healthy.timber` exists:
+Using one of the existing fixtures:
 
 ```bash
-# Truncate to 50% using dd
-INPUT=tests/fixtures/saves/valley-64x64-healthy.timber
+INPUT=tests/fixtures/saves/oasis-256-early-day53.timber
 OUTPUT=tests/fixtures/saves/corrupted-truncated.timber
 SIZE=$(stat -c%s "$INPUT")
 HALF=$((SIZE / 2))
 dd if="$INPUT" of="$OUTPUT" bs=1 count=$HALF 2>/dev/null
 ```
 
-Alternatively, a small Bun script `scripts/make-corrupted.ts` can be added later to
-automate this (not yet created — add it when the source fixture exists).
-
 ---
 
-## Origin table (fill in when fixtures land)
+## Origin table
 
 | Filename | Source | Contributor / origin | Anonymized date |
 |---|---|---|---|
-| _(none yet)_ | — | — | — |
+| `oasis-256-early-day53.timber` | local saves | self | 2026-05-14 |
+| `oasis-256-mid-day285.timber` | local saves | self | 2026-05-14 |
+| `oasis-256-late-day510.timber` | local saves | self | 2026-05-14 |
+| `oasis-256-autosave-cycle26.timber` | local saves | self | 2026-05-14 |

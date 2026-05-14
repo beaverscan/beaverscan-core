@@ -14,8 +14,17 @@ export interface VersionInfo {
 // Pre-1.0 format: a "v" prefix followed by digits only (e.g. "v20210917").
 const PRE_1_0_REGEX = /^v\d+$/;
 
-// 1.0.x.y or 1.0.x format: starts with "1.0." and has 3 or 4 all-digit segments.
-const V1_0_REGEX = /^1\.0\.\d+(?:\.\d+)?$/;
+// 1.0.x[.y][-<hash>-<channel>] format:
+//   - Starts with "1.0." followed by at least one digits segment (x).
+//   - Optional fourth segment (.y).
+//   - Optional build suffix: hyphen, 5–10 hex chars, hyphen, alphanumeric channel.
+//   Examples (all real game builds):
+//     "1.0.0"             — plain release
+//     "1.0.13"            — three-part plain
+//     "1.0.13.1"          — four-part plain
+//     "1.0.13.0-1e60728-sw"  — 1.0 with build hash + channel (confirmed 1.0 format)
+//     "1.0.12.6-e293177-sw"  — same pattern
+const V1_0_REGEX = /^1\.0\.\d+(?:\.\d+)?(?:-[0-9a-f]{5,10}-[a-z0-9]+)?$/;
 
 // Any version starting with a major > 1 (e.g. "2.0.0", "3.1.2.0").
 const FUTURE_MAJOR_REGEX = /^([2-9]|\d{2,})\./;

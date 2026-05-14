@@ -43,6 +43,28 @@ describe("classifyGameVersion", () => {
     expect(info.warning).toBeNull();
   });
 
+  it("returns supported for 1.0.13.0-1e60728-sw (real 1.0.13.0 build with hash+channel)", () => {
+    // Confirmed format from 17 real 1.0 saves: major.minor.patch.build-hash-channel
+    const info = classifyGameVersion("1.0.13.0-1e60728-sw");
+
+    expect(info.status).toBe("supported");
+    expect(info.warning).toBeNull();
+  });
+
+  it("returns supported for 1.0.12.6-e293177-sw (real 1.0.12.6 build with hash+channel)", () => {
+    const info = classifyGameVersion("1.0.12.6-e293177-sw");
+
+    expect(info.status).toBe("supported");
+    expect(info.warning).toBeNull();
+  });
+
+  it("returns supported for 1.0.12.10-abcdef0-dev (four-part with dev channel)", () => {
+    const info = classifyGameVersion("1.0.12.10-abcdef0-dev");
+
+    expect(info.status).toBe("supported");
+    expect(info.warning).toBeNull();
+  });
+
   it("returns unknown for 1.1.0.0 — V1_0_REGEX requires the literal '1.0.' prefix", () => {
     // 1.1.x does not match /^1\.0\.\d+(?:\.\d+)?$/ and does not match
     // /^v\d+$/ or /^([2-9]|\d{2,})\./ so it falls to the unknown catch-all.

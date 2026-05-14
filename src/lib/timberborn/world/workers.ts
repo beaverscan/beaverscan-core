@@ -1,8 +1,10 @@
 // Pure helper: reads worker assignment data from an Entity.
-// Returns null when the WorkplaceWorkers component is absent or malformed.
+// In Timberborn 1.0 the component key is "Workplace" (not "WorkplaceWorkers").
+// AssignedWorkers does NOT exist in the component — assigned count must be
+// derived by cross-referencing Worker.Workplace on every BeaverAdult/Bot entity.
 // No exceptions thrown. No DOM access.
 
-import type { Entity } from "../types";
+import type { Entity, WorldFile } from "../types";
 
 export interface WorkersInfo {
   desired: number;
@@ -15,35 +17,78 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Reads WorkplaceWorkers component from an entity.
+ * Builds a Map<workplaceEntityId, assignedWorkerCount> by scanning all entities
+ * for a Worker component whose Workplace field references a workplace entity ID.
  *
- * Tolerant narrowing:
- *   - Component key tried: "WorkplaceWorkers" only (TODO: verify exact key vs "Workers" or "Workplace").
- *   - DesiredWorkers: must be a number.
- *   - AssignedWorkers: accepted as string[] (array of entity IDs, length = count) OR number (direct count).
- *     If AssignedWorkers field is absent, assumes 0 assigned workers.
+ * This is the only way to know assigned counts in 1.0 saves — the Workplace
+ * component itself only carries DesiredWorkers.
  *
- * Returns null when the component is absent or DesiredWorkers is not a number.
+ * O(n) over all entities. Memoize the result if calling getWorkers() in a loop.
  */
-export function getWorkers(entity: Entity): WorkersInfo | null {
+export function buildWorkerIndex(world: WorldFile): Map<string, number> {
+  const index = new Map<string, number>();
+  const entities = world.Entities;
+  if (!Array.isArray(entities)) return index;
+
+  for (const rawEntity of entities) {
+    const entity = rawEntity as Entity;
+    const components = entity.Components;
+    if (!isPlainObject(components)) continue;
+
+    const worker = components["Worker"];
+    if (!isPlainObject(worker)) continue;
+
+    const workplaceId = worker["Workplace"];
+    if (typeof workplaceId !== "string" || workplaceId.length === 0) continue;
+
+    index.set(workplaceId, (index.get(workplaceId) ?? 0) + 1);
+  }
+
+  return index;
+}
+
+/**
+ * Reads Workplace component from an entity and returns desired/assigned worker counts.
+ *
+ * In Timberborn 1.0:
+ *   - Component key: "Workplace" (NOT "WorkplaceWorkers")
+ *   - Shape: { DesiredWorkers: number }
+ *   - AssignedWorkers is NOT in this component. Pass a workerIndex (built via
+ *     buildWorkerIndex) to get the real assigned count. When workerIndex is omitted,
+ *     assigned defaults to 0 (degraded mode — safe but under-reports staffing).
+ *
+ * Legacy "WorkplaceWorkers" key is tried as fallback for pre-1.0 saves.
+ *
+ * Returns null when neither component is found or DesiredWorkers is not a number.
+ */
+export function getWorkers(
+  entity: Entity,
+  workerIndex?: Map<string, number>
+): WorkersInfo | null {
   const components = entity.Components;
   if (!isPlainObject(components)) return null;
 
-  const workplace = components["WorkplaceWorkers"];
+  // 1.0 key first, then legacy fallback.
+  const workplace = components["Workplace"] ?? components["WorkplaceWorkers"];
   if (!isPlainObject(workplace)) return null;
 
   const desired = workplace["DesiredWorkers"];
   if (typeof desired !== "number") return null;
 
-  const raw = workplace["AssignedWorkers"];
-
+  // In 1.0, AssignedWorkers is not in the component. Use workerIndex if provided.
   let assigned: number;
-  if (typeof raw === "number") {
-    assigned = raw;
-  } else if (Array.isArray(raw)) {
-    assigned = raw.length;
+  const rawAssigned = workplace["AssignedWorkers"];
+  if (typeof rawAssigned === "number") {
+    // Pre-1.0 shape: direct number
+    assigned = rawAssigned;
+  } else if (Array.isArray(rawAssigned)) {
+    // Pre-1.0 shape: array of entity IDs
+    assigned = rawAssigned.length;
+  } else if (workerIndex !== undefined) {
+    // 1.0 shape: look up via cross-referenced Worker components
+    assigned = workerIndex.get(entity.Id) ?? 0;
   } else {
-    // AssignedWorkers absent or unrecognized shape — treat as 0.
+    // No workerIndex provided — degraded mode
     assigned = 0;
   }
 

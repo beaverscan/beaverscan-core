@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { ALL_BUILDINGS, ALL_RECIPES } from "@/lib/timberborn/catalog";
+import { ALL_BUILDINGS, ALL_RECIPES, getBuildingByEntityTemplate } from "@/lib/timberborn/catalog";
 import type { Faction } from "@/lib/timberborn/catalog";
 
 // ---------------------------------------------------------------------------
@@ -104,6 +104,66 @@ describe("catalog coverage — key recipe outputs", () => {
         r.outputs.some((o) => o.goodId === goodId)
       );
       expect(producers.length).toBeGreaterThanOrEqual(1);
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Timberborn 1.0 faction-suffix resolution via getBuildingByEntityTemplate
+// ---------------------------------------------------------------------------
+
+describe("catalog coverage — getBuildingByEntityTemplate resolves 1.0 save templates", () => {
+  it("catalog has at least 65 buildings total", () => {
+    expect(ALL_BUILDINGS.length).toBeGreaterThanOrEqual(65);
+  });
+
+  const KNOWN_1_0_TEMPLATES = [
+    "LumberjackFlag.Folktails",
+    "WaterPump.Folktails",
+    "Grill.Folktails",
+    "Lodge.Folktails",
+    "Forester.Folktails",
+    "LumberMill.Folktails",
+    "GearWorkshop.Folktails",
+    "TripleLodge.Folktails",
+    "TappersShack.Folktails",
+    "WindTurbine.Folktails",
+    "WaterWheel.Folktails",
+    "Smelter.Folktails",
+    "AquaticFarmhouse.Folktails",
+    "WoodWorkshop.Folktails",
+    "Beehive.Folktails",
+    "EfficientFarmHouse.Folktails",
+    "PowerShaft.Folktails",
+    "VerticalPowerShaft.Folktails",
+    "LargeWindTurbine.Folktails",
+    "LargePile.Folktails",
+    "MediumWarehouse.Folktails",
+    "GathererFlag.Folktails",
+    "Inventor.Folktails",
+    "TeethGrindstone.Folktails",
+    "Stairs.Folktails",
+    "Platform.Folktails",
+    "DoublePlatform.Folktails",
+    "TriplePlatform.Folktails",
+    "ImpermeableFloor.Folktails",
+    "ContaminationBarrier.Folktails",
+    "Levee.Folktails",
+    // suffix-less templates present in 1.0 saves
+    "Path",
+    "TerrainBlock.Folktails",
+  ] as const;
+
+  it(`resolves at least 30 known Timberborn 1.0 templates via getBuildingByEntityTemplate`, () => {
+    const resolved = KNOWN_1_0_TEMPLATES.filter(
+      (t) => getBuildingByEntityTemplate(t) !== null
+    );
+    expect(resolved.length).toBeGreaterThanOrEqual(30);
+  });
+
+  for (const template of KNOWN_1_0_TEMPLATES) {
+    it(`resolves "${template}"`, () => {
+      expect(getBuildingByEntityTemplate(template)).not.toBeNull();
     });
   }
 });

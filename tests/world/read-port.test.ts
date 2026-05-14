@@ -27,13 +27,14 @@ function makeEntity(
   templateName: string,
   components: Record<string, unknown>
 ): Entity {
-  return { Id: id, TemplateName: templateName, Components: components };
+  return { Id: id, Template: templateName, Components: components };
 }
 
 function makeWorld(entities: Entity[], singletons: Record<string, unknown> = {}): WorldFile {
   return {
     GameVersion: "1.0.13.1",
-    Singletons: { MapSize: { X: 4, Y: 4 }, ...singletons } as WorldFile["Singletons"],
+    // 1.0 schema: MapSize.Size.{X,Y} (nested)
+    Singletons: { MapSize: { Size: { X: 4, Y: 4 } }, ...singletons } as WorldFile["Singletons"],
     Entities: entities,
   };
 }
@@ -43,13 +44,43 @@ function makeWorld(entities: Entity[], singletons: Record<string, unknown> = {})
 // ---------------------------------------------------------------------------
 
 describe("getWorkers", () => {
-  it("returns null when WorkplaceWorkers component is absent", () => {
+  it("returns null when neither Workplace nor WorkplaceWorkers component is present", () => {
     const entity = makeEntity("e1", "Lodge", {});
     expect(getWorkers(entity)).toBeNull();
   });
 
-  it("reads AssignedWorkers as string[] and counts by array length", () => {
-    const entity = makeEntity("e2", "Bakery", {
+  it("reads 1.0 Workplace component with DesiredWorkers only (no AssignedWorkers)", () => {
+    const entity = makeEntity("e2", "Grill.Folktails", {
+      Workplace: { DesiredWorkers: 2 },
+    });
+    // No workerIndex provided → assigned defaults to 0 (degraded mode)
+    const result = getWorkers(entity);
+    expect(result).not.toBeNull();
+    expect(result!.desired).toBe(2);
+    expect(result!.assigned).toBe(0);
+  });
+
+  it("uses workerIndex when provided to get assigned count (1.0 cross-reference)", () => {
+    const entity = makeEntity("e3", "Grill.Folktails", {
+      Workplace: { DesiredWorkers: 2 },
+    });
+    const workerIndex = new Map([["e3", 2]]);
+    const result = getWorkers(entity, workerIndex);
+    expect(result!.desired).toBe(2);
+    expect(result!.assigned).toBe(2);
+  });
+
+  it("returns assigned=0 when workerIndex does not contain entityId", () => {
+    const entity = makeEntity("e4", "LumberMill.Folktails", {
+      Workplace: { DesiredWorkers: 1 },
+    });
+    const workerIndex = new Map<string, number>(); // empty
+    const result = getWorkers(entity, workerIndex);
+    expect(result!.assigned).toBe(0);
+  });
+
+  it("legacy: reads AssignedWorkers as string[] from WorkplaceWorkers (pre-1.0)", () => {
+    const entity = makeEntity("e5", "Bakery", {
       WorkplaceWorkers: {
         DesiredWorkers: 2,
         AssignedWorkers: ["beaver-1", "beaver-2"],
@@ -61,8 +92,8 @@ describe("getWorkers", () => {
     expect(result!.assigned).toBe(2);
   });
 
-  it("reads AssignedWorkers as a direct number", () => {
-    const entity = makeEntity("e3", "LumberMill", {
+  it("legacy: reads AssignedWorkers as a direct number from WorkplaceWorkers", () => {
+    const entity = makeEntity("e6", "LumberMill", {
       WorkplaceWorkers: { DesiredWorkers: 3, AssignedWorkers: 1 },
     });
     const result = getWorkers(entity);
@@ -70,35 +101,16 @@ describe("getWorkers", () => {
     expect(result!.desired).toBe(3);
   });
 
-  it("treats absent AssignedWorkers field as 0", () => {
-    const entity = makeEntity("e4", "LumberMill", {
-      WorkplaceWorkers: { DesiredWorkers: 2 },
-    });
-    const result = getWorkers(entity);
-    expect(result!.assigned).toBe(0);
-  });
-
-  it("treats malformed AssignedWorkers (object) as 0", () => {
-    const entity = makeEntity("e5", "LumberMill", {
-      WorkplaceWorkers: {
-        DesiredWorkers: 2,
-        AssignedWorkers: { ids: ["x"] }, // object, not array/number
-      },
-    });
-    const result = getWorkers(entity);
-    expect(result!.assigned).toBe(0);
-  });
-
   it("returns null when DesiredWorkers is not a number", () => {
-    const entity = makeEntity("e6", "LumberMill", {
-      WorkplaceWorkers: { DesiredWorkers: "two", AssignedWorkers: 0 },
+    const entity = makeEntity("e7", "LumberMill", {
+      Workplace: { DesiredWorkers: "two" },
     });
     expect(getWorkers(entity)).toBeNull();
   });
 
   it("handles DesiredWorkers = 0 correctly (ratio edge case)", () => {
-    const entity = makeEntity("e7", "Flag", {
-      WorkplaceWorkers: { DesiredWorkers: 0, AssignedWorkers: 0 },
+    const entity = makeEntity("e8", "Flag.Folktails", {
+      Workplace: { DesiredWorkers: 0 },
     });
     const result = getWorkers(entity);
     expect(result).not.toBeNull();
@@ -117,21 +129,28 @@ describe("getManufactory", () => {
     expect(getManufactory(entity)).toBeNull();
   });
 
-  it("reads ProductionRecipeId (primary field name)", () => {
-    const entity = makeEntity("m2", "Bakery", {
+  it("reads CurrentRecipe (1.0 primary field name)", () => {
+    const entity = makeEntity("m2", "Grill.Folktails", {
+      Manufactory: { CurrentRecipe: "GrilledPotato", ProductionProgress: 0, IngredientsConsumed: false },
+    });
+    expect(getManufactory(entity)!.recipeId).toBe("GrilledPotato");
+  });
+
+  it("falls back to ProductionRecipeId when CurrentRecipe is absent (legacy)", () => {
+    const entity = makeEntity("m2b", "Bakery", {
       Manufactory: { ProductionRecipeId: "Bakery.Bread" },
     });
     expect(getManufactory(entity)!.recipeId).toBe("Bakery.Bread");
   });
 
-  it("falls back to CurrentRecipeId when ProductionRecipeId is absent", () => {
+  it("falls back to CurrentRecipeId when earlier fields are absent", () => {
     const entity = makeEntity("m3", "LumberMill", {
       Manufactory: { CurrentRecipeId: "LumberMill.Plank" },
     });
     expect(getManufactory(entity)!.recipeId).toBe("LumberMill.Plank");
   });
 
-  it("falls back to RecipeId as third priority", () => {
+  it("falls back to RecipeId as fourth priority", () => {
     const entity = makeEntity("m4", "GearWorkshop", {
       Manufactory: { RecipeId: "GearWorkshop.Gear" },
     });
@@ -140,23 +159,32 @@ describe("getManufactory", () => {
 
   it("returns recipeId === null when no recipe field is present", () => {
     const entity = makeEntity("m5", "Bakery", {
-      Manufactory: { IsWorking: false },
+      Manufactory: { ProductionProgress: 0 },
     });
     expect(getManufactory(entity)!.recipeId).toBeNull();
   });
 
   it("returns recipeId === null when recipe field is an empty string", () => {
     const entity = makeEntity("m6", "Bakery", {
-      Manufactory: { ProductionRecipeId: "" },
+      Manufactory: { CurrentRecipe: "" },
     });
     expect(getManufactory(entity)!.recipeId).toBeNull();
   });
 
-  it("reads IsWorking flag correctly", () => {
-    const entity = makeEntity("m7", "LumberMill", {
-      Manufactory: { ProductionRecipeId: "LumberMill.Plank", IsWorking: true },
+  it("reads productionProgress and ingredientsConsumed (1.0 fields)", () => {
+    const entity = makeEntity("m7", "ExplosivesFactory.Folktails", {
+      Manufactory: { CurrentRecipe: "Explosives", ProductionProgress: 0.028, IngredientsConsumed: true },
     });
-    expect(getManufactory(entity)!.isWorking).toBe(true);
+    const result = getManufactory(entity)!;
+    expect(result.productionProgress).toBeCloseTo(0.028);
+    expect(result.ingredientsConsumed).toBe(true);
+  });
+
+  it("productionProgress defaults to 0 when absent", () => {
+    const entity = makeEntity("m8", "Grill.Folktails", {
+      Manufactory: { CurrentRecipe: "GrilledPotato" },
+    });
+    expect(getManufactory(entity)!.productionProgress).toBe(0);
   });
 });
 
@@ -165,32 +193,78 @@ describe("getManufactory", () => {
 // ---------------------------------------------------------------------------
 
 describe("getInventoryGoods", () => {
-  it("returns [] when Inventory component is absent", () => {
+  it("returns [] when no Inventory:* components are present", () => {
     const entity = makeEntity("i1", "Lodge", {});
     expect(getInventoryGoods(entity)).toEqual([]);
   });
 
-  it("parses nested { Good: { Id }, Amount } shape", () => {
-    const entity = makeEntity("i2", "Bakery", {
-      Inventory: {
-        Storage: [
-          { Good: { Id: "Log" }, Amount: 10 },
-          { Good: { Id: "Plank" }, Amount: 5 },
-        ],
+  it("parses 1.0 Inventory:Stockpile shape — Storage.Goods with Good as plain string", () => {
+    const entity = makeEntity("i2", "LargePile.Folktails", {
+      "Inventory:Stockpile": {
+        Storage: { Goods: [
+          { Good: "Log", Amount: 180 },
+          { Good: "Plank", Amount: 50 },
+        ]},
       },
     });
     const result = getInventoryGoods(entity);
     expect(result).toHaveLength(2);
-    expect(result[0]).toEqual({ goodId: "Log", amount: 10 });
-    expect(result[1]).toEqual({ goodId: "Plank", amount: 5 });
+    expect(result[0]).toEqual({ goodId: "Log", amount: 180 });
+    expect(result[1]).toEqual({ goodId: "Plank", amount: 50 });
   });
 
-  it("parses flat { GoodId, Amount } shape", () => {
-    const entity = makeEntity("i3", "Warehouse", {
+  it("parses 1.0 Inventory:Manufactory shape", () => {
+    const entity = makeEntity("i3", "WaterPump.Folktails", {
+      "Inventory:Manufactory": {
+        Storage: { Goods: [{ Good: "Water", Amount: 12 }] },
+      },
+    });
+    const result = getInventoryGoods(entity);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toEqual({ goodId: "Water", amount: 12 });
+  });
+
+  it("aggregates goods across multiple Inventory:* subtypes", () => {
+    const entity = makeEntity("i4", "Grill.Folktails", {
+      "Inventory:Manufactory": {
+        Storage: { Goods: [{ Good: "Potato", Amount: 5 }] },
+      },
+      "Inventory:SimpleOutputInventory": {
+        Storage: { Goods: [{ Good: "GrilledPotato", Amount: 8 }] },
+      },
+    });
+    const result = getInventoryGoods(entity);
+    expect(result).toHaveLength(2);
+    expect(result.find(r => r.goodId === "Potato")?.amount).toBe(5);
+    expect(result.find(r => r.goodId === "GrilledPotato")?.amount).toBe(8);
+  });
+
+  it("excludes Inventory:ConstructionSite from usable stock", () => {
+    const entity = makeEntity("i5", "Lodge.Folktails", {
+      "Inventory:ConstructionSite": {
+        Storage: { Goods: [{ Good: "Log", Amount: 12 }] },
+      },
+    });
+    expect(getInventoryGoods(entity)).toEqual([]);
+  });
+
+  it("legacy: parses nested { Good: { Id }, Amount } shape in plain Inventory", () => {
+    const entity = makeEntity("i6", "Bakery", {
       Inventory: {
         Storage: [
-          { GoodId: "MetalBlock", Amount: 20 },
+          { Good: { Id: "Log" }, Amount: 10 },
         ],
+      },
+    });
+    const result = getInventoryGoods(entity);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toEqual({ goodId: "Log", amount: 10 });
+  });
+
+  it("legacy: parses flat { GoodId, Amount } shape in plain Inventory", () => {
+    const entity = makeEntity("i7", "Warehouse", {
+      Inventory: {
+        Storage: [{ GoodId: "MetalBlock", Amount: 20 }],
       },
     });
     const result = getInventoryGoods(entity);
@@ -198,35 +272,13 @@ describe("getInventoryGoods", () => {
     expect(result[0]).toEqual({ goodId: "MetalBlock", amount: 20 });
   });
 
-  it("falls back to Goods field when Storage is absent", () => {
-    const entity = makeEntity("i4", "Warehouse", {
-      Inventory: {
-        Goods: [{ Good: { Id: "Gear" }, Amount: 3 }],
-      },
-    });
-    const result = getInventoryGoods(entity);
-    expect(result).toHaveLength(1);
-    expect(result[0].goodId).toBe("Gear");
-  });
-
-  it("falls back to Contents field when Storage and Goods are absent", () => {
-    const entity = makeEntity("i5", "Warehouse", {
-      Inventory: {
-        Contents: [{ GoodId: "Science", Amount: 1 }],
-      },
-    });
-    const result = getInventoryGoods(entity);
-    expect(result).toHaveLength(1);
-    expect(result[0].goodId).toBe("Science");
-  });
-
   it("skips items with negative Amount", () => {
-    const entity = makeEntity("i6", "Bakery", {
-      Inventory: {
-        Storage: [
-          { Good: { Id: "Bread" }, Amount: -1 },
-          { Good: { Id: "Log" }, Amount: 5 },
-        ],
+    const entity = makeEntity("i8", "Grill.Folktails", {
+      "Inventory:Stockpile": {
+        Storage: { Goods: [
+          { Good: "Bread", Amount: -1 },
+          { Good: "Log", Amount: 5 },
+        ]},
       },
     });
     const result = getInventoryGoods(entity);
@@ -240,13 +292,13 @@ describe("getInventoryGoods", () => {
 // ---------------------------------------------------------------------------
 
 describe("getGlobalStock", () => {
-  it("sums a good across multiple entity inventories", () => {
+  it("sums a good across multiple entity inventories (1.0 namespaced)", () => {
     const world = makeWorld([
-      makeEntity("a1", "Warehouse", {
-        Inventory: { Storage: [{ Good: { Id: "Log" }, Amount: 10 }] },
+      makeEntity("a1", "LargePile.Folktails", {
+        "Inventory:Stockpile": { Storage: { Goods: [{ Good: "Log", Amount: 10 }] } },
       }),
-      makeEntity("a2", "Warehouse", {
-        Inventory: { Storage: [{ Good: { Id: "Log" }, Amount: 15 }] },
+      makeEntity("a2", "LargePile.Folktails", {
+        "Inventory:Stockpile": { Storage: { Goods: [{ Good: "Log", Amount: 15 }] } },
       }),
     ]);
     expect(getGlobalStock(world, "Log")).toBe(25);
@@ -254,8 +306,17 @@ describe("getGlobalStock", () => {
 
   it("returns 0 when no entity holds the requested good", () => {
     const world = makeWorld([
-      makeEntity("a3", "Warehouse", {
-        Inventory: { Storage: [{ Good: { Id: "Plank" }, Amount: 8 }] },
+      makeEntity("a3", "LargePile.Folktails", {
+        "Inventory:Stockpile": { Storage: { Goods: [{ Good: "Plank", Amount: 8 }] } },
+      }),
+    ]);
+    expect(getGlobalStock(world, "Log")).toBe(0);
+  });
+
+  it("does not count Inventory:ConstructionSite goods", () => {
+    const world = makeWorld([
+      makeEntity("a4", "Lodge.Folktails", {
+        "Inventory:ConstructionSite": { Storage: { Goods: [{ Good: "Log", Amount: 12 }] } },
       }),
     ]);
     expect(getGlobalStock(world, "Log")).toBe(0);
@@ -267,19 +328,19 @@ describe("getGlobalStock", () => {
 // ---------------------------------------------------------------------------
 
 describe("getAllStocks", () => {
-  it("aggregates multiple goods from multiple entities into a map", () => {
+  it("aggregates multiple goods from multiple entities into a map (1.0 namespaced)", () => {
     const world = makeWorld([
-      makeEntity("s1", "Warehouse", {
-        Inventory: {
-          Storage: [
-            { Good: { Id: "Log" }, Amount: 10 },
-            { Good: { Id: "Plank" }, Amount: 4 },
-          ],
+      makeEntity("s1", "LargePile.Folktails", {
+        "Inventory:Stockpile": {
+          Storage: { Goods: [
+            { Good: "Log", Amount: 10 },
+            { Good: "Plank", Amount: 4 },
+          ]},
         },
       }),
-      makeEntity("s2", "Sawmill", {
-        Inventory: {
-          Storage: [{ Good: { Id: "Log" }, Amount: 6 }],
+      makeEntity("s2", "LumberMill.Folktails", {
+        "Inventory:Manufactory": {
+          Storage: { Goods: [{ Good: "Log", Amount: 6 }] },
         },
       }),
     ]);
@@ -292,6 +353,18 @@ describe("getAllStocks", () => {
     const world = makeWorld([makeEntity("s3", "Lodge", {})]);
     expect(getAllStocks(world).size).toBe(0);
   });
+
+  it("does not include Inventory:ConstructionSite goods in result", () => {
+    const world = makeWorld([
+      makeEntity("s4", "Lodge.Folktails", {
+        "Inventory:ConstructionSite": { Storage: { Goods: [{ Good: "Log", Amount: 12 }] } },
+        "Inventory:Stockpile": { Storage: { Goods: [{ Good: "Plank", Amount: 5 }] } },
+      }),
+    ]);
+    const stocks = getAllStocks(world);
+    expect(stocks.get("Log")).toBeUndefined();
+    expect(stocks.get("Plank")).toBe(5);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -299,23 +372,33 @@ describe("getAllStocks", () => {
 // ---------------------------------------------------------------------------
 
 describe("isPaused", () => {
-  it("returns true when Pausable.Paused is true", () => {
-    const entity = makeEntity("p1", "Bakery", { Pausable: { Paused: true } });
+  it("returns true when PausableBuilding.Paused is true (1.0)", () => {
+    const entity = makeEntity("p1", "GathererFlag.Folktails", { PausableBuilding: { Paused: true } });
     expect(isPaused(entity)).toBe(true);
   });
 
-  it("returns false when Pausable.Paused is false", () => {
-    const entity = makeEntity("p2", "Bakery", { Pausable: { Paused: false } });
+  it("returns false when PausableBuilding.Paused is false (1.0)", () => {
+    const entity = makeEntity("p2", "GathererFlag.Folktails", { PausableBuilding: { Paused: false } });
     expect(isPaused(entity)).toBe(false);
   });
 
-  it("returns false when Pausable component is absent", () => {
-    const entity = makeEntity("p3", "Lodge", {});
+  it("returns true when legacy Pausable.Paused is true (pre-1.0 fallback)", () => {
+    const entity = makeEntity("p3", "Bakery", { Pausable: { Paused: true } });
+    expect(isPaused(entity)).toBe(true);
+  });
+
+  it("returns false when legacy Pausable.Paused is false", () => {
+    const entity = makeEntity("p4", "Bakery", { Pausable: { Paused: false } });
+    expect(isPaused(entity)).toBe(false);
+  });
+
+  it("returns false when neither PausableBuilding nor Pausable component is present", () => {
+    const entity = makeEntity("p5", "Lodge", {});
     expect(isPaused(entity)).toBe(false);
   });
 
   it("returns false when Paused is not a boolean", () => {
-    const entity = makeEntity("p4", "Bakery", { Pausable: { Paused: 1 } });
+    const entity = makeEntity("p6", "Bakery", { PausableBuilding: { Paused: 1 } });
     expect(isPaused(entity)).toBe(false);
   });
 });

@@ -164,10 +164,7 @@ export function ProductionClient(): React.JSX.Element {
               <RecommendationCard
                 key={i}
                 text={t(
-                  rec.i18nKey.replace(
-                    "dashboard.production.",
-                    ""
-                  ) as Parameters<typeof t>[0],
+                  rec.i18nKey as Parameters<typeof t>[0],
                   rec.params as Record<string, string | number>
                 )}
                 severity={rec.severity}

@@ -50,7 +50,7 @@
   {
     "id": "Gristmill.CattailFlour",
     "buildingTemplateName": "Gristmill",
-    "inputs": [{ "goodId": "CattailRoots", "amount": 1 }],
+    "inputs": [{ "goodId": "CattailRoot", "amount": 1 }],
     "outputs": [{ "goodId": "CattailFlour", "amount": 1 }],
     "cycleHours": 0.25
   },
@@ -65,44 +65,44 @@
     "cycleHours": 1.0
   },
   {
-    "id": "Bakery.CattailCrackers",
+    "id": "Bakery.CattailCracker",
     "buildingTemplateName": "Bakery",
     "inputs": [
       { "goodId": "CattailFlour", "amount": 1 },
       { "goodId": "Log", "amount": 0.1 }
     ],
-    "outputs": [{ "goodId": "CattailCrackers", "amount": 4 }],
+    "outputs": [{ "goodId": "CattailCracker", "amount": 4 }],
     "cycleHours": 0.5
   },
   {
-    "id": "Bakery.MaplePastries",
+    "id": "Bakery.MaplePastry",
     "buildingTemplateName": "Bakery",
     "inputs": [
       { "goodId": "WheatFlour", "amount": 1 },
       { "goodId": "MapleSyrup", "amount": 1 },
       { "goodId": "Log", "amount": 0.1 }
     ],
-    "outputs": [{ "goodId": "MaplePastries", "amount": 3 }],
+    "outputs": [{ "goodId": "MaplePastry", "amount": 3 }],
     "cycleHours": 1.5
   },
   {
-    "id": "Grill.GrilledPotatoes",
+    "id": "Grill.GrilledPotato",
     "buildingTemplateName": "Grill",
     "inputs": [
-      { "goodId": "Potatoes", "amount": 1 },
+      { "goodId": "Potato", "amount": 1 },
       { "goodId": "Log", "amount": 0.1 }
     ],
-    "outputs": [{ "goodId": "GrilledPotatoes", "amount": 4 }],
+    "outputs": [{ "goodId": "GrilledPotato", "amount": 4 }],
     "cycleHours": 0.52
   },
   {
-    "id": "Grill.GrilledChestnuts",
+    "id": "Grill.GrilledChestnut",
     "buildingTemplateName": "Grill",
     "inputs": [
-      { "goodId": "Chestnuts", "amount": 1 },
+      { "goodId": "Chestnut", "amount": 1 },
       { "goodId": "Log", "amount": 0.1 }
     ],
-    "outputs": [{ "goodId": "GrilledChestnuts", "amount": 2 }],
+    "outputs": [{ "goodId": "GrilledChestnut", "amount": 2 }],
     "cycleHours": 0.33
   },
   {
@@ -116,10 +116,10 @@
     "cycleHours": 0.4
   },
   {
-    "id": "HydroponicGarden.Mushrooms",
+    "id": "HydroponicGarden.Mushroom",
     "buildingTemplateName": "HydroponicGarden",
     "inputs": [{ "goodId": "Water", "amount": 40 }],
-    "outputs": [{ "goodId": "Mushrooms", "amount": 45 }],
+    "outputs": [{ "goodId": "Mushroom", "amount": 45 }],
     "cycleHours": 192
   },
   {
@@ -137,20 +137,20 @@
     "cycleHours": null
   },
   {
-    "id": "Fermenter.FermentedSoybeans",
+    "id": "Fermenter.FermentedSoybean",
     "buildingTemplateName": "Fermenter",
     "inputs": [
-      { "goodId": "Soybeans", "amount": 6 },
+      { "goodId": "Soybean", "amount": 6 },
       { "goodId": "CanolaOil", "amount": 1 }
     ],
-    "outputs": [{ "goodId": "FermentedSoybeans", "amount": 3 }],
+    "outputs": [{ "goodId": "FermentedSoybean", "amount": 3 }],
     "cycleHours": null
   },
   {
-    "id": "Fermenter.FermentedMushrooms",
+    "id": "Fermenter.FermentedMushroom",
     "buildingTemplateName": "Fermenter",
-    "inputs": [{ "goodId": "Mushrooms", "amount": 4 }],
-    "outputs": [{ "goodId": "FermentedMushrooms", "amount": 2 }],
+    "inputs": [{ "goodId": "Mushroom", "amount": 4 }],
+    "outputs": [{ "goodId": "FermentedMushroom", "amount": 2 }],
     "cycleHours": null
   },
   {
@@ -172,6 +172,232 @@
     "buildingTemplateName": "TappersShack",
     "inputs": [],
     "outputs": [{ "goodId": "PineResin", "amount": 20 }],
+    "cycleHours": 18
+  },
+  {
+    "id": "ExplosivesFactory.Explosives",
+    "buildingTemplateName": "ExplosivesFactory",
+    "inputs": [
+      { "goodId": "MetalParts", "amount": 1 },
+      { "goodId": "Biofuel", "amount": 2 }
+    ],
+    "outputs": [{ "goodId": "Explosives", "amount": 1 }],
+    "cycleHours": 3.0
+  },
+  {
+    "id": "Refinery.Biofuel.Potato",
+    "buildingTemplateName": "Refinery",
+    "inputs": [{ "goodId": "Potato", "amount": 10 }],
+    "outputs": [{ "goodId": "Biofuel", "amount": 1 }],
     "cycleHours": null
+  },
+  {
+    "id": "Refinery.Catalyst",
+    "buildingTemplateName": "Refinery",
+    "inputs": [
+      { "goodId": "Biofuel", "amount": 2 },
+      { "goodId": "Extract", "amount": 2 }
+    ],
+    "outputs": [{ "goodId": "Catalyst", "amount": 1 }],
+    "cycleHours": null
+  },
+  {
+    "id": "WaterWheel.FlowingWater",
+    "buildingTemplateName": "WaterWheel",
+    "inputs": [],
+    "outputs": [{ "goodId": "Water", "amount": 1 }],
+    "cycleHours": null
+  },
+  {
+    "id": "Library.Book",
+    "buildingTemplateName": "Library",
+    "inputs": [{ "goodId": "Paper", "amount": 1 }],
+    "outputs": [{ "goodId": "Book", "amount": 1 }],
+    "cycleHours": null
+  },
+  {
+    "id": "PunchCardFactory.PunchCard",
+    "buildingTemplateName": "PunchCardFactory",
+    "inputs": [{ "goodId": "Paper", "amount": 1 }],
+    "outputs": [{ "goodId": "PunchCard", "amount": 1 }],
+    "cycleHours": null
+  },
+  {
+    "id": "FireworkFactory.Fireworks",
+    "buildingTemplateName": "FireworkFactory",
+    "inputs": [
+      { "goodId": "MetalParts", "amount": 1 },
+      { "goodId": "Biofuel", "amount": 1 }
+    ],
+    "outputs": [{ "goodId": "Fireworks", "amount": 1 }],
+    "cycleHours": null
+  },
+  {
+    "id": "BotAssemblyLine.BotChassis.Folktails",
+    "buildingTemplateName": "BotAssemblyLine",
+    "inputs": [
+      { "goodId": "MetalBlock", "amount": 2 },
+      { "goodId": "Gear", "amount": 2 }
+    ],
+    "outputs": [{ "goodId": "BotChassis", "amount": 1 }],
+    "cycleHours": null
+  },
+  {
+    "id": "BotAssemblyLine.BotHead.Folktails",
+    "buildingTemplateName": "BotAssemblyLine",
+    "inputs": [
+      { "goodId": "MetalBlock", "amount": 1 },
+      { "goodId": "Gear", "amount": 1 }
+    ],
+    "outputs": [{ "goodId": "BotHead", "amount": 1 }],
+    "cycleHours": null
+  },
+  {
+    "id": "BotAssemblyLine.BotLimb.Folktails",
+    "buildingTemplateName": "BotAssemblyLine",
+    "inputs": [
+      { "goodId": "MetalBlock", "amount": 1 },
+      { "goodId": "Gear", "amount": 1 }
+    ],
+    "outputs": [{ "goodId": "BotLimb", "amount": 1 }],
+    "cycleHours": null
+  },
+  {
+    "id": "WaterPump.FlowingWater",
+    "buildingTemplateName": "WaterPump",
+    "inputs": [],
+    "outputs": [{ "goodId": "Water", "amount": 4 }],
+    "cycleHours": 1
+  },
+  {
+    "id": "LargeWaterPump.FlowingWater",
+    "buildingTemplateName": "LargeWaterPump",
+    "inputs": [],
+    "outputs": [{ "goodId": "Water", "amount": 16 }],
+    "cycleHours": 1
+  },
+  {
+    "id": "PaperMill.Paper",
+    "buildingTemplateName": "PaperMill",
+    "inputs": [{ "goodId": "Plank", "amount": 1 }],
+    "outputs": [{ "goodId": "Paper", "amount": 1 }],
+    "cycleHours": 2
+  },
+  {
+    "id": "Centrifuge.Extract",
+    "buildingTemplateName": "Centrifuge",
+    "inputs": [
+      { "goodId": "Water", "amount": 2 },
+      { "goodId": "Log", "amount": 1 }
+    ],
+    "outputs": [{ "goodId": "Extract", "amount": 1 }],
+    "cycleHours": 4
+  },
+  {
+    "id": "BotAssembler.Bot",
+    "buildingTemplateName": "BotAssembler",
+    "inputs": [
+      { "goodId": "BotChassis", "amount": 1 },
+      { "goodId": "BotHead", "amount": 1 },
+      { "goodId": "BotLimb", "amount": 2 }
+    ],
+    "outputs": [{ "goodId": "Bot", "amount": 1 }],
+    "cycleHours": null
+  },
+  {
+    "id": "WoodWorkshop.TreatedPlank",
+    "buildingTemplateName": "WoodWorkshop",
+    "inputs": [
+      { "goodId": "Plank", "amount": 1 },
+      { "goodId": "PineResin", "amount": 1 }
+    ],
+    "outputs": [{ "goodId": "TreatedPlank", "amount": 1 }],
+    "cycleHours": 2
+  },
+  {
+    "id": "Inventor.Science",
+    "buildingTemplateName": "Inventor",
+    "inputs": [{ "goodId": "Book", "amount": 1 }],
+    "outputs": [{ "goodId": "Science", "amount": 100 }],
+    "cycleHours": null
+  },
+  {
+    "id": "BadwaterPump.Badwater",
+    "buildingTemplateName": "BadwaterPump",
+    "inputs": [],
+    "outputs": [{ "goodId": "Badwater", "amount": 4 }],
+    "cycleHours": 1
+  },
+  {
+    "id": "BadwaterRig.Badwater",
+    "buildingTemplateName": "BadwaterRig",
+    "inputs": [],
+    "outputs": [{ "goodId": "Badwater", "amount": 8 }],
+    "cycleHours": 1
+  },
+  {
+    "id": "Observatory.Science",
+    "buildingTemplateName": "Observatory",
+    "inputs": [],
+    "outputs": [{ "goodId": "Science", "amount": 50 }],
+    "cycleHours": null
+  },
+  {
+    "id": "DirtExcavator.Dirt",
+    "buildingTemplateName": "DirtExcavator",
+    "inputs": [],
+    "outputs": [{ "goodId": "Dirt", "amount": 1 }],
+    "cycleHours": 2
+  },
+  {
+    "id": "Herbalist.Antidote",
+    "buildingTemplateName": "Herbalist",
+    "inputs": [{ "goodId": "Berries", "amount": 1 }],
+    "outputs": [{ "goodId": "Antidote", "amount": 1 }],
+    "cycleHours": 4
+  },
+  {
+    "id": "PrintingPress.PunchCard",
+    "buildingTemplateName": "PrintingPress",
+    "inputs": [{ "goodId": "Paper", "amount": 1 }],
+    "outputs": [{ "goodId": "PunchCard", "amount": 1 }],
+    "cycleHours": 2
+  },
+  {
+    "id": "BotPartFactory.BotChassis.Folktails",
+    "buildingTemplateName": "BotPartFactory",
+    "inputs": [
+      { "goodId": "MetalBlock", "amount": 2 },
+      { "goodId": "Gear", "amount": 2 }
+    ],
+    "outputs": [{ "goodId": "BotChassis", "amount": 1 }],
+    "cycleHours": null
+  },
+  {
+    "id": "BotPartFactory.BotHead.Folktails",
+    "buildingTemplateName": "BotPartFactory",
+    "inputs": [
+      { "goodId": "MetalBlock", "amount": 1 },
+      { "goodId": "Gear", "amount": 1 }
+    ],
+    "outputs": [{ "goodId": "BotHead", "amount": 1 }],
+    "cycleHours": null
+  },
+  {
+    "id": "BotPartFactory.BotLimb.Folktails",
+    "buildingTemplateName": "BotPartFactory",
+    "inputs": [
+      { "goodId": "MetalBlock", "amount": 1 },
+      { "goodId": "Gear", "amount": 1 }
+    ],
+    "outputs": [{ "goodId": "BotLimb", "amount": 1 }],
+    "cycleHours": null
+  },
+  {
+    "id": "GathererFlag.Berries",
+    "buildingTemplateName": "GathererFlag",
+    "inputs": [],
+    "outputs": [{ "goodId": "Berries", "amount": 1 }],
+    "cycleHours": 0.8
   }
 ]

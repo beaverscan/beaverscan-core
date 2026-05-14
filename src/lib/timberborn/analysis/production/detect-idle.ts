@@ -11,9 +11,12 @@ import {
   isPaused,
   getManufactory,
   getWorkers,
+  buildWorkerIndex,
   getInventoryGoods,
   computeGlobalPowerDeficit,
 } from "../../world";
+import { buildPowerNetworks } from "../power/build-networks";
+import type { PowerNetwork } from "../power/types";
 import type { CatalogPort } from "./ports";
 import type { IdleBuilding, IdleCause } from "./types";
 
@@ -23,15 +26,25 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Returns true when the entity has Components.Buildable.IsFinished === true.
+ * Returns true when the entity is a finished building per 1.0 save schema.
+ *
+ * A finished building must have BlockObject AND must NOT be a natural resource
+ * or under construction. Buildable.IsFinished does NOT exist in 1.0 saves.
+ *
  * Tolerant: returns false on any malformed input.
  */
 function isFinished(entity: Entity): boolean {
   const components = entity.Components;
   if (!isPlainObject(components)) return false;
-  const buildable = components["Buildable"];
-  if (!isPlainObject(buildable)) return false;
-  return buildable["IsFinished"] === true;
+  if (!("BlockObject" in components)) return false;
+  if ("Growable" in components) return false;
+  if ("LivingNaturalResource" in components) return false;
+  if ("LivingWaterNaturalResource" in components) return false;
+  // Only the bare "ConstructionSite" component flags active construction;
+  // "Inventory:ConstructionSite" lingers post-build on many finished buildings
+  // as leftover material inventory and must NOT be treated as under-construction.
+  if ("ConstructionSite" in components) return false;
+  return true;
 }
 
 /**
@@ -57,7 +70,10 @@ function lacksRequiredInputs(
   recipeId: string,
   catalog: CatalogPort
 ): boolean {
-  const recipe = catalog.getRecipe(recipeId);
+  // Use resolveRecipeForBuilding when available (1.0 short IDs like "GrilledPotato")
+  const recipe = catalog.resolveRecipeForBuilding
+    ? catalog.resolveRecipeForBuilding(entity.Template, recipeId)
+    : catalog.getRecipe(recipeId);
   if (recipe === null || recipe.inputs.length === 0) return false;
 
   const inventory = getInventoryGoods(entity);
@@ -77,16 +93,17 @@ function lacksRequiredInputs(
  * Detects all finished buildings that are idle and returns them with their primary cause.
  *
  * Cause priority (first matching wins):
- *   1. paused        — Pausable.Paused === true
- *   2. no-power      — MechanicalNode.PowerInput > 0 AND global power deficit detected
- *   3. no-worker     — WorkplaceWorkers.desired > 0 AND assigned === 0
- *   4. no-input      — Manufactory with valid recipe but inventory lacks an input for one cycle
- *   5. no-recipe     — has Manufactory component but recipeId is null
+ *   1. paused    — Pausable.Paused === true
+ *   2. no-power  — MechanicalNode.PowerInput > 0 AND the entity's own power network
+ *                  has hasDeficit === true (per-network resolution via buildPowerNetworks).
+ *                  Fallback: if the entity does not appear in any known network, falls
+ *                  back to the global deficit heuristic (computeGlobalPowerDeficit) to
+ *                  handle edge cases in saves with corrupted/unknown topology.
+ *   3. no-worker — WorkplaceWorkers.desired > 0 AND assigned === 0
+ *   4. no-input  — Manufactory with valid recipe but inventory lacks an input for one cycle
+ *   5. no-recipe — has Manufactory component but recipeId is null
  *
  * Buildings without Manufactory are only reported if paused.
- *
- * TODO: per-network power precision pending week 7-8. Currently uses global deficit heuristic.
- * TODO: per-network power precision pending week 7-8 power module.
  */
 export function detectIdleBuildings(
   world: WorldFile,
@@ -95,8 +112,22 @@ export function detectIdleBuildings(
   const entities = world.Entities;
   if (!Array.isArray(entities) || entities.length === 0) return [];
 
-  // Compute global power deficit once — reused for every entity (D4 heuristic).
-  const powerDeficit = computeGlobalPowerDeficit(world);
+  // Build per-network power map: entityId → PowerNetwork for O(1) lookup.
+  // This replaces the global deficit heuristic for power-deficit detection.
+  const networks = buildPowerNetworks(world);
+  const entityNetworkMap = new Map<string, PowerNetwork>();
+  for (const network of networks) {
+    for (const node of network.nodes) {
+      entityNetworkMap.set(node.entityId, network);
+    }
+  }
+
+  // Global deficit heuristic retained as fallback for entities not found in any network
+  // (edge case: corrupted saves or entities with MechanicalNode but no coordinates).
+  const globalPowerDeficit = computeGlobalPowerDeficit(world);
+
+  // Build worker index once — O(n) scan for cross-referenced Worker components (1.0 schema).
+  const workerIndex = buildWorkerIndex(world);
 
   const result: IdleBuilding[] = [];
 
@@ -109,7 +140,7 @@ export function detectIdleBuildings(
     if (isPaused(entity)) {
       result.push({
         entityId: entity.Id,
-        templateName: entity.TemplateName,
+        templateName: entity.Template,
         cause: "paused" satisfies IdleCause,
       });
       continue;
@@ -123,24 +154,31 @@ export function detectIdleBuildings(
       continue;
     }
 
-    // --- Priority 2: no-power ---
-    // Only flag if the building actually needs power AND there is a global deficit.
-    if (hasPowerInput(entity) && powerDeficit.hasDeficit) {
-      result.push({
-        entityId: entity.Id,
-        templateName: entity.TemplateName,
-        // TODO: per-network power precision pending week 7-8 power module.
-        cause: "no-power" satisfies IdleCause,
-      });
-      continue;
+    // --- Priority 2: no-power (per-network resolution) ---
+    // Only flag if the building actually needs power AND its network has a deficit.
+    if (hasPowerInput(entity)) {
+      const network = entityNetworkMap.get(entity.Id);
+      const networkHasDeficit =
+        network !== undefined
+          ? network.hasDeficit
+          : globalPowerDeficit.hasDeficit; // fallback for isolated/unknown topology
+
+      if (networkHasDeficit) {
+        result.push({
+          entityId: entity.Id,
+          templateName: entity.Template,
+          cause: "no-power" satisfies IdleCause,
+        });
+        continue;
+      }
     }
 
     // --- Priority 3: no-worker ---
-    const workers = getWorkers(entity);
+    const workers = getWorkers(entity, workerIndex);
     if (workers !== null && workers.desired > 0 && workers.assigned === 0) {
       result.push({
         entityId: entity.Id,
-        templateName: entity.TemplateName,
+        templateName: entity.Template,
         cause: "no-worker" satisfies IdleCause,
       });
       continue;
@@ -151,7 +189,7 @@ export function detectIdleBuildings(
     if (mfg.recipeId !== null && lacksRequiredInputs(entity, mfg.recipeId, catalog)) {
       result.push({
         entityId: entity.Id,
-        templateName: entity.TemplateName,
+        templateName: entity.Template,
         cause: "no-input" satisfies IdleCause,
       });
       continue;
@@ -161,7 +199,7 @@ export function detectIdleBuildings(
     if (mfg.recipeId === null) {
       result.push({
         entityId: entity.Id,
-        templateName: entity.TemplateName,
+        templateName: entity.Template,
         cause: "no-recipe" satisfies IdleCause,
       });
       continue;

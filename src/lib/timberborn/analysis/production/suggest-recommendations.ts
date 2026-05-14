@@ -16,6 +16,11 @@ import type { ProductionBalance, IdleBuilding, Recommendation } from "./types";
 /** Minimum idle-no-worker count to trigger the consolidated warning. */
 const IDLE_NO_WORKER_THRESHOLD = 3;
 
+/** Rounds a number to at most 2 decimals — keeps i18n messages readable. */
+function roundToTwoDecimals(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
 /**
  * Suggests actionable recommendations for the player based on analysis results.
  *
@@ -36,10 +41,10 @@ export function suggestRecommendations(
   const critical = balance.filter((b) => b.severity === "critical");
   for (const b of critical) {
     recs.push({
-      i18nKey: "dashboard.production.recommendations.criticalShortage",
+      i18nKey: "recommendations.criticalShortage",
       params: {
         good: b.goodId,
-        days: b.daysUntilEmpty ?? 0,
+        days: roundToTwoDecimals(b.daysUntilEmpty ?? 0),
       },
       severity: "critical",
     });
@@ -51,10 +56,10 @@ export function suggestRecommendations(
     const warnings = balance.filter((b) => b.severity === "warning");
     for (const w of warnings) {
       recs.push({
-        i18nKey: "dashboard.production.recommendations.lowMargin",
+        i18nKey: "recommendations.lowMargin",
         params: {
           good: w.goodId,
-          days: w.daysUntilEmpty ?? 0,
+          days: roundToTwoDecimals(w.daysUntilEmpty ?? 0),
         },
         severity: "warning",
       });
@@ -67,7 +72,7 @@ export function suggestRecommendations(
     const noWorkerCount = idle.filter((b) => b.cause === "no-worker").length;
     if (noWorkerCount >= IDLE_NO_WORKER_THRESHOLD) {
       recs.push({
-        i18nKey: "dashboard.production.recommendations.idleNoWorker",
+        i18nKey: "recommendations.idleNoWorker",
         params: { count: noWorkerCount },
         severity: "warning",
       });
@@ -79,7 +84,7 @@ export function suggestRecommendations(
     const noPowerCount = idle.filter((b) => b.cause === "no-power").length;
     if (noPowerCount > 0) {
       recs.push({
-        i18nKey: "dashboard.production.recommendations.powerDeficit",
+        i18nKey: "recommendations.powerDeficit",
         params: { count: noPowerCount },
         severity: "warning",
       });
@@ -89,7 +94,7 @@ export function suggestRecommendations(
   // --- Rule 5: All good ---
   if (recs.length === 0) {
     recs.push({
-      i18nKey: "dashboard.production.recommendations.allGood",
+      i18nKey: "recommendations.allGood",
       params: {},
       severity: "ok",
     });

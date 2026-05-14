@@ -5,6 +5,11 @@
  * No test logic here — only construction. Import this from test files.
  *
  * All ZIP construction uses fflate.zipSync so tests never depend on real saves.
+ *
+ * Schema matches 1.0 saves (confirmed against 17 real saves, versions 1.0.12.6–1.0.13.0):
+ *   - Entity discriminator field is "Template" (NOT "TemplateName").
+ *   - MapSize singleton has nested Size.{X,Y} (NOT flat X/Y).
+ *   - No Buildable.IsFinished; finished buildings use absence of ConstructionSite.
  */
 
 import { zipSync, strToU8 } from "fflate";
@@ -32,7 +37,12 @@ export interface FakeBuildingDescriptor {
   templateName: string;
   /** Entity ID override. Auto-generated as "bld-1", "bld-2", … when omitted. */
   id?: string;
-  /** Buildable.IsFinished. Defaults to true. */
+  /**
+   * Whether the building is finished (defaults to true).
+   * Finished = has BlockObject, no ConstructionSite components.
+   * Under construction = has BlockObject + ConstructionSite.
+   * Note: Buildable.IsFinished does NOT exist in 1.0 saves.
+   */
   finished?: boolean;
   /** BlockObject.Coordinates. Auto-generated when omitted. */
   coordinates?: { X: number; Y: number; Z: number };
@@ -63,6 +73,11 @@ export interface FakeBuildingDescriptor {
   power?: FakeBuildingPower;
   /** Pausable.Paused. When omitted, no Pausable component is injected. */
   paused?: boolean;
+  /**
+   * Extra components to inject verbatim (e.g. { Growable: {} } to mark as natural resource,
+   * or { ConstructionSite: {} } to mark as under construction).
+   */
+  extraComponents?: Record<string, unknown>;
 }
 
 export interface FakeWorldOptions {
@@ -71,7 +86,7 @@ export interface FakeWorldOptions {
   singletons?: Record<string, unknown>;
   entities?: Array<{
     Id: string;
-    TemplateName: string;
+    Template: string;
     Components: Record<string, unknown>;
   }>;
   // Additional ZIP entries beyond world.json (e.g. "Thumbnail.png", "subdir/world.json").
@@ -84,22 +99,29 @@ export interface FakeWorldOptions {
   // They are applied BEFORE the low-level singletons/entities overrides, so the
   // low-level overrides always win when both are provided.
 
-  /** Injects PopulationService singleton with NumberOfAdults/Children/Bots. */
-  population?: { adults: number; children: number; bots: number };
-
-  /** Injects DayNightCycle.DayNumber. */
+  /**
+   * Injects DayNightCycle.DayNumber (absolute monotonic day counter).
+   * This is NOT the cycle display — use colonyCycle for that.
+   */
   dayNumber?: number;
 
   /**
-   * Injects MapSize singleton. Takes precedence over the mapSize field when both
-   * are provided (mapSize only drives the default TerrainMap tile count).
+   * Injects GameCycleService.{Cycle, CycleDay} (the human-readable day shown in the UI).
+   * Example: { cycle: 26, cycleDay: 1 } matches "Day 26-1.autosave".
+   */
+  colonyCycle?: { cycle: number; cycleDay: number };
+
+  /**
+   * Injects MapSize singleton with the 1.0 schema: MapSize.Size.{X,Y}.
+   * Takes precedence over the mapSize field when both are provided.
    */
   mapSizeOverride?: { x: number; y: number };
 
   /**
    * Injects TerrainMap.Heights.
-   * Accepts a number[] or a space-separated string — stored as-is so tests can
-   * exercise both the array and string normalization paths in getHeights().
+   * Note: 1.0 saves use TerrainMap.Voxels (no Heights field). This helper
+   * injects Heights for backwards-compat test paths and pre-1.0 save testing.
+   * Accepts a number[] or a space-separated string — stored as-is.
    */
   heights?: number[] | string;
 
@@ -117,21 +139,40 @@ export interface FakeWorldOptions {
 
   /**
    * Injects synthetic building entities into the Entities array.
-   * Supports both the legacy simple shape (templateName + finished + coordinates)
-   * and the rich FakeBuildingDescriptor shape with full component control.
+   * Supports the rich FakeBuildingDescriptor shape with full component control.
    * Entity IDs are auto-generated as "bld-1", "bld-2", … when not specified.
    * The low-level `entities` override wins when both are provided.
    */
   buildings?: Array<FakeBuildingDescriptor>;
+
+  /**
+   * Injects beaver/bot entities into the Entities array (for population tests).
+   *
+   * Accepts two forms:
+   *   - Array form (preferred): Array of { template, alive?, id? } descriptors.
+   *   - Legacy object form (backwards compat): { adults, children, bots } count object.
+   *     Generates BeaverAdult × adults, BeaverChild × children, Bot.Folktails × bots entities.
+   */
+  population?:
+    | Array<{
+        template: "BeaverAdult" | "BeaverChild" | "Bot.Folktails";
+        alive?: boolean; // defaults true
+        id?: string;
+      }>
+    | {
+        adults: number;
+        children: number;
+        bots: number;
+      };
 }
 
 /**
  * Builds a minimal world.json text that satisfies the WorldFile shape.
  *
- * Heights is written as a JSON array of integers.
- * TODO: re-evaluate when we confirm whether 1.0 production saves use
- * a space-separated string (as seen in v20210917 fixtures) or a JSON array.
- * The parser currently expects array; adjust this helper if schema changes.
+ * Schema matches 1.0 saves:
+ *   - Entity discriminator: "Template" field.
+ *   - MapSize: { Size: { X, Y } } (nested).
+ *   - No Buildable.IsFinished; finished buildings lack ConstructionSite.
  */
 export function buildFakeWorldJsonText(opts?: FakeWorldOptions): string {
   if (opts?.worldJsonOverride !== undefined) {
@@ -144,27 +185,19 @@ export function buildFakeWorldJsonText(opts?: FakeWorldOptions): string {
 
   const tileCount = mapX * mapY;
   // Flat heights array: all tiles at elevation 1.
+  // Heights is injected as a test-helper default so MapCanvas renders correctly in tests.
+  // NOTE: real 1.0 saves use TerrainMap.Voxels (not Heights). The Heights field is only
+  // relevant for tests that exercise the MapCanvas terrain render path.
   const defaultHeights: number[] = Array(tileCount).fill(1);
 
-  // Build the Heights value — high-level override takes precedence over default.
-  const heightsValue: number[] | string =
-    opts?.heights !== undefined ? opts.heights : defaultHeights;
-
+  // Default singletons with 1.0-correct MapSize schema: MapSize.Size.{X,Y}
   const defaultSingletons: Record<string, unknown> = {
-    MapSize: { X: mapX, Y: mapY },
-    TerrainMap: { Heights: heightsValue },
+    MapSize: { Size: { X: mapX, Y: mapY } },
+    TerrainMap: { Heights: defaultHeights },
   };
 
   // Apply high-level helpers into a synthetic singletons patch.
   const syntheticSingletons: Record<string, unknown> = {};
-
-  if (opts?.population !== undefined) {
-    syntheticSingletons["PopulationService"] = {
-      NumberOfAdults: opts.population.adults,
-      NumberOfChildren: opts.population.children,
-      NumberOfBots: opts.population.bots,
-    };
-  }
 
   if (opts?.dayNumber !== undefined) {
     syntheticSingletons["DayNightCycle"] = {
@@ -172,12 +205,23 @@ export function buildFakeWorldJsonText(opts?: FakeWorldOptions): string {
     };
   }
 
-  if (opts?.mapSizeOverride !== undefined) {
-    // Overwrite the default MapSize with the explicit override.
-    syntheticSingletons["MapSize"] = {
-      X: opts.mapSizeOverride.x,
-      Y: opts.mapSizeOverride.y,
+  if (opts?.colonyCycle !== undefined) {
+    syntheticSingletons["GameCycleService"] = {
+      Cycle: opts.colonyCycle.cycle,
+      CycleDay: opts.colonyCycle.cycleDay,
     };
+  }
+
+  if (opts?.mapSizeOverride !== undefined) {
+    // Overwrite the default MapSize with 1.0 schema.
+    syntheticSingletons["MapSize"] = {
+      Size: { X: opts.mapSizeOverride.x, Y: opts.mapSizeOverride.y },
+    };
+  }
+
+  if (opts?.heights !== undefined) {
+    // Inject TerrainMap.Heights for pre-1.0 compatibility tests.
+    syntheticSingletons["TerrainMap"] = { Heights: opts.heights };
   }
 
   if (opts?.weather !== undefined) {
@@ -201,7 +245,7 @@ export function buildFakeWorldJsonText(opts?: FakeWorldOptions): string {
   // Build synthetic building entities from the high-level helper.
   const syntheticEntities: Array<{
     Id: string;
-    TemplateName: string;
+    Template: string;
     Components: Record<string, unknown>;
   }> = [];
 
@@ -212,8 +256,11 @@ export function buildFakeWorldJsonText(opts?: FakeWorldOptions): string {
       const coords = bld.coordinates ?? { X: idx, Y: 0, Z: 0 };
 
       const components: Record<string, unknown> = {
-        Buildable: { IsFinished: finished },
+        // BlockObject is always present for a placed building.
         BlockObject: { Coordinates: coords },
+        // ConstructionSite injected only when building is NOT finished.
+        ...(finished ? {} : { ConstructionSite: {} }),
+        ...(bld.extraComponents ?? {}),
       };
 
       // Manufactory — only when recipeId is explicitly set (string value) or
@@ -267,10 +314,39 @@ export function buildFakeWorldJsonText(opts?: FakeWorldOptions): string {
 
       syntheticEntities.push({
         Id: id,
-        TemplateName: bld.templateName,
+        Template: bld.templateName,
         Components: components,
       });
     });
+  }
+
+  // Build synthetic population entities (beavers / bots).
+  // Supports both the array form and the legacy { adults, children, bots } object form.
+  if (opts?.population !== undefined) {
+    if (Array.isArray(opts.population)) {
+      // Array form (preferred).
+      opts.population.forEach((pop, idx) => {
+        const id = pop.id ?? `creature-${idx + 1}`;
+        const alive = pop.alive ?? true;
+        syntheticEntities.push({
+          Id: id,
+          Template: pop.template,
+          Components: { Character: { Alive: alive } },
+        });
+      });
+    } else {
+      // Legacy object form: { adults, children, bots }.
+      const legacy = opts.population as { adults: number; children: number; bots: number };
+      for (let i = 0; i < (legacy.adults ?? 0); i++) {
+        syntheticEntities.push({ Id: `adult-${i + 1}`, Template: "BeaverAdult", Components: { Character: { Alive: true } } });
+      }
+      for (let i = 0; i < (legacy.children ?? 0); i++) {
+        syntheticEntities.push({ Id: `child-${i + 1}`, Template: "BeaverChild", Components: { Character: { Alive: true } } });
+      }
+      for (let i = 0; i < (legacy.bots ?? 0); i++) {
+        syntheticEntities.push({ Id: `bot-${i + 1}`, Template: "Bot.Folktails", Components: { Character: { Alive: true } } });
+      }
+    }
   }
 
   // Explicit low-level entities override synthetic ones when provided.

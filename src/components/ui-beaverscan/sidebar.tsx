@@ -44,9 +44,9 @@ const NAV_ENTRIES: NavEntry[] = [
   { key: "overview", icon: Home, href: "/dashboard", enabled: true },
   { key: "production", icon: Factory, href: "/dashboard/production", enabled: true },
   { key: "survival", icon: Droplets, href: "/dashboard/survival", enabled: true },
-  { key: "power", icon: Zap, href: "/dashboard/power", enabled: false },
+  { key: "power", icon: Zap, href: "/dashboard/power", enabled: true },
   { key: "map", icon: Map, href: "/dashboard/map", enabled: false },
-  { key: "postmortem", icon: Skull, href: "/dashboard/postmortem", enabled: false },
+  { key: "postmortem", icon: Skull, href: "/dashboard/postmortem", enabled: true },
 ];
 
 /**

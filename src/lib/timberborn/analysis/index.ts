@@ -49,3 +49,44 @@ export {
   projectSurvival,
   projectStock30Days,
 } from "./drought";
+
+// ---------------------------------------------------------------------------
+// Power analysis
+// ---------------------------------------------------------------------------
+
+export type {
+  PowerNodeKind,
+  PowerNetworkNode,
+  PowerDroughtImpact,
+  PowerNetwork,
+  PowerSummary,
+} from "./power";
+
+export {
+  classifyNode,
+  buildPowerNetworks,
+  computePowerSummary,
+} from "./power";
+
+// ---------------------------------------------------------------------------
+// Postmortem analysis
+// ---------------------------------------------------------------------------
+
+export type {
+  DeathHypothesisKind,
+  EventSource,
+  DeathTimelineEvent,
+  DeathHypothesis,
+  PostmortemRecommendation,
+  Postmortem,
+  CrisisSignal,
+} from "./postmortem";
+
+export {
+  detectDeath,
+  detectCrisis,
+  buildTimeline,
+  hypothesizeCauses,
+  suggestPostmortemRecommendations,
+  buildPostmortem,
+} from "./postmortem";

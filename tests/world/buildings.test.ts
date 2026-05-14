@@ -17,17 +17,17 @@ function makeWorld(
 }
 
 // ---------------------------------------------------------------------------
-// getFinishedBuildingPoints
+// getFinishedBuildingPoints — 1.0 schema: exclusion-based finished detection
 // ---------------------------------------------------------------------------
 
 describe("getFinishedBuildingPoints", () => {
   it("returns a BuildingPoint for a finished entity with BlockObject.Coordinates", () => {
+    // 1.0 schema: finished = has BlockObject, no ConstructionSite
     const world = makeWorld([
       {
         Id: "entity-1",
-        TemplateName: "Lodge",
+        Template: "Lodge",
         Components: {
-          Buildable: { IsFinished: true },
           BlockObject: { Coordinates: { X: 10, Y: 5, Z: 1 } },
         },
       },
@@ -41,13 +41,18 @@ describe("getFinishedBuildingPoints", () => {
     expect(points[0].z).toBe(1);
   });
 
-  it("falls back to CoordinateBlock when BlockObject is absent", () => {
+  it("falls back to CoordinateBlock for coordinate resolution when BlockObject has no Coordinates", () => {
+    // In 1.0, finished buildings need BlockObject to be identified.
+    // The CoordinateBlock fallback is used when BlockObject exists but Coordinates is missing/malformed.
+    // This test uses BlockObject (required for finished detection) + CoordinateBlock for coord resolution.
     const world = makeWorld([
       {
         Id: "entity-2",
-        TemplateName: "WaterPump",
+        Template: "WaterPump.Folktails",
         Components: {
-          Buildable: { IsFinished: true },
+          // BlockObject present (required for finished detection) but no Coordinates
+          BlockObject: {},
+          // CoordinateBlock provides coordinates as fallback
           CoordinateBlock: { Coordinates: { X: 3, Y: 7, Z: 0 } },
         },
       },
@@ -58,13 +63,15 @@ describe("getFinishedBuildingPoints", () => {
     expect(points[0].y).toBe(7);
   });
 
-  it("falls back to PositionableBlock when BlockObject and CoordinateBlock are absent", () => {
+  it("falls back to PositionableBlock for coordinate resolution when BlockObject has no Coordinates", () => {
     const world = makeWorld([
       {
         Id: "entity-3",
-        TemplateName: "Lodge",
+        Template: "Lodge",
         Components: {
-          Buildable: { IsFinished: true },
+          // BlockObject present (required) but no Coordinates
+          BlockObject: {},
+          // PositionableBlock provides coordinates as tertiary fallback
           PositionableBlock: { Coordinates: { X: 1, Y: 2, Z: 3 } },
         },
       },
@@ -74,29 +81,76 @@ describe("getFinishedBuildingPoints", () => {
     expect(points[0].z).toBe(3);
   });
 
-  it("excludes entities where Buildable.IsFinished is false", () => {
+  it("excludes entities under construction (has ConstructionSite)", () => {
     const world = makeWorld([
       {
         Id: "scaffold-1",
-        TemplateName: "Lodge",
+        Template: "Lodge",
         Components: {
-          Buildable: { IsFinished: false },
           BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+          ConstructionSite: {},
         },
       },
     ]);
     expect(getFinishedBuildingPoints(world)).toHaveLength(0);
   });
 
-  it("excludes finished entities that have no resolvable coordinates", () => {
-    // Entity is finished but has no BlockObject / CoordinateBlock / PositionableBlock.
+  it("INCLUDES finished buildings that still carry Inventory:ConstructionSite (post-build leftover)", () => {
+    // In Timberborn 1.0, "Inventory:ConstructionSite" persists on many finished
+    // buildings as leftover construction-material inventory (~35% of built
+    // blocks in late-game saves). Only the bare "ConstructionSite" component
+    // is the genuine under-construction marker. Verified against fixture
+    // oasis-256-late-day510: 18/18 WaterPump.Folktails are functional but all
+    // retain Inventory:ConstructionSite.
+    const world = makeWorld([
+      {
+        Id: "finished-with-leftover",
+        Template: "Lodge",
+        Components: {
+          BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+          "Inventory:ConstructionSite": {},
+        },
+      },
+    ]);
+    expect(getFinishedBuildingPoints(world)).toHaveLength(1);
+  });
+
+  it("excludes natural resources (has Growable)", () => {
+    const world = makeWorld([
+      {
+        Id: "tree-1",
+        Template: "Pine",
+        Components: {
+          BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+          Growable: {},
+        },
+      },
+    ]);
+    expect(getFinishedBuildingPoints(world)).toHaveLength(0);
+  });
+
+  it("excludes living natural resources (has LivingNaturalResource)", () => {
+    const world = makeWorld([
+      {
+        Id: "res-1",
+        Template: "Oak",
+        Components: {
+          BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+          LivingNaturalResource: {},
+        },
+      },
+    ]);
+    expect(getFinishedBuildingPoints(world)).toHaveLength(0);
+  });
+
+  it("excludes entities that have no resolvable coordinates", () => {
+    // Entity has BlockObject but no Coordinates
     const world = makeWorld([
       {
         Id: "entity-no-coords",
-        TemplateName: "Lodge",
+        Template: "Lodge",
         Components: {
-          Buildable: { IsFinished: true },
-          // No coordinate component at all
+          BlockObject: { SomethingElse: true },
         },
       },
     ]);
@@ -107,9 +161,8 @@ describe("getFinishedBuildingPoints", () => {
     const world = makeWorld([
       {
         Id: "mod-bld-1",
-        TemplateName: "ModdedUnknownBuilding",
+        Template: "ModdedUnknownBuilding",
         Components: {
-          Buildable: { IsFinished: true },
           BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
         },
       },
@@ -124,9 +177,8 @@ describe("getFinishedBuildingPoints", () => {
     const world = makeWorld([
       {
         Id: "lodge-1",
-        TemplateName: "Lodge",
+        Template: "Lodge",
         Components: {
-          Buildable: { IsFinished: true },
           BlockObject: { Coordinates: { X: 2, Y: 3, Z: 0 } },
         },
       },
@@ -141,42 +193,44 @@ describe("getFinishedBuildingPoints", () => {
     expect(getFinishedBuildingPoints(world)).toHaveLength(0);
   });
 
-  it("handles multiple finished buildings with mixed coordinate sources", () => {
+  it("handles multiple entities: finished, under-construction, and natural resources", () => {
     const world = makeWorld([
       {
         Id: "bld-1",
-        TemplateName: "Lodge",
+        Template: "Lodge",
         Components: {
-          Buildable: { IsFinished: true },
           BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
         },
       },
       {
         Id: "bld-2",
-        TemplateName: "WaterPump",
+        Template: "WaterPump.Folktails",
         Components: {
-          Buildable: { IsFinished: true },
+          // BlockObject present (required) + CoordinateBlock for coord resolution
+          BlockObject: {},
           CoordinateBlock: { Coordinates: { X: 1, Y: 1, Z: 0 } },
         },
       },
       {
         Id: "bld-3",
-        TemplateName: "Scaffold",
+        Template: "Lodge",
         Components: {
-          // No Buildable — should be excluded
+          // Under construction — excluded
           BlockObject: { Coordinates: { X: 2, Y: 2, Z: 0 } },
+          ConstructionSite: {},
         },
       },
       {
         Id: "bld-4",
-        TemplateName: "Bakery",
+        Template: "Pine",
         Components: {
-          Buildable: { IsFinished: false },
+          // Natural resource — excluded
           BlockObject: { Coordinates: { X: 3, Y: 3, Z: 0 } },
+          Growable: {},
         },
       },
     ]);
-    // Only bld-1 and bld-2 are finished with coordinates
+    // Only bld-1 and bld-2 are finished buildings with valid coordinates
     const points = getFinishedBuildingPoints(world);
     expect(points).toHaveLength(2);
     const ids = points.map((p) => p.entityId);

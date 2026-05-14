@@ -176,6 +176,94 @@ export function listGoodsByCategory(cat: GoodCategory): readonly Good[] {
   return ALL_GOODS.filter((g) => g.category === cat);
 }
 
+/**
+ * Resolves a recipe for a specific building+recipe combination from a Timberborn 1.0 save.
+ *
+ * In 1.0 saves, building templates have a faction suffix (e.g. "Grill.Folktails") and
+ * the Manufactory component stores a short recipe ID (e.g. "GrilledPotato").
+ * The catalog stores recipe IDs in the form "<BuildingTemplate>.<RecipeName>" (e.g. "Grill.GrilledPotato").
+ *
+ * Resolution strategy (first match wins):
+ *   1. Strip ".Folktails" or ".IronTeeth" from buildingTemplate.
+ *   2. Construct "<stripped>.<saveRecipeId>" and do an exact lookup in recipesById.
+ *   3. Fallback: exact match on saveRecipeId alone (handles cases where the recipe ID
+ *      already contains the building prefix, e.g. "Bakery.Bread" stored directly).
+ *   4. Fallback: find any recipe whose id ends with ".<saveRecipeId>" AND whose
+ *      buildingTemplateName matches the stripped template (handles multi-recipe buildings).
+ *
+ * Returns null when nothing matches (unrecognized recipe or building).
+ *
+ * @example
+ *   resolveRecipeForBuilding("Grill.Folktails", "GrilledPotato")
+ *   // → Recipe { id: "Grill.GrilledPotato", ... }
+ *
+ *   resolveRecipeForBuilding("Bakery.Folktails", "Bread")
+ *   // → Recipe { id: "Bakery.Bread", ... }
+ */
+export function resolveRecipeForBuilding(
+  buildingTemplate: string,
+  saveRecipeId: string
+): Recipe | null {
+  // Step 1: strip faction suffix
+  const stripped = buildingTemplate.replace(/\.(Folktails|IronTeeth)$/, "");
+
+  // Step 2: empty saveRecipeId fallback — single-recipe buildings (WaterPump, GearWorkshop,
+  // LumberMill, etc.) carry an implicit recipe and store nothing in Manufactory.CurrentRecipe.
+  // When the catalog has exactly one recipe for the stripped building name, treat that as
+  // the implicit recipe. Returns null when there are zero or multiple matches (ambiguous).
+  if (saveRecipeId === "") {
+    const candidates = ALL_RECIPES.filter((r) => r.buildingTemplateName === stripped);
+    if (candidates.length === 1) return candidates[0];
+    return null;
+  }
+
+  // Step 3: canonical "<Building>.<RecipeId>" lookup
+  const canonical = `${stripped}.${saveRecipeId}`;
+  const direct = recipesById.get(canonical);
+  if (direct !== undefined) return direct;
+
+  // Step 4: exact lookup by saveRecipeId (in case the save already stores the full ID)
+  const byId = recipesById.get(saveRecipeId);
+  if (byId !== undefined) return byId;
+
+  // Step 5: suffix match filtered by building template
+  const suffix = `.${saveRecipeId}`;
+  for (const recipe of ALL_RECIPES) {
+    if (recipe.id.endsWith(suffix) && recipe.buildingTemplateName === stripped) {
+      return recipe;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Resolves a raw TemplateName from a Timberborn 1.0 save to a catalog Building.
+ *
+ * Timberborn 1.0 appends a faction suffix to most building templates in the save
+ * (e.g. "Lodge.Folktails", "WaterWheel.Folktails"). The catalog stores canonical
+ * short IDs without the suffix (e.g. "Lodge", "WaterWheel"). A small number of
+ * templates have no suffix at all in the save (e.g. "Path", "TerrainBlock") and
+ * are also stored without suffix.
+ *
+ * Resolution strategy (in order):
+ *   1. Exact match — handles suffix-less templates ("Path", "TerrainBlock") and
+ *      any future templates that may already be stored with their full name.
+ *   2. Strip ".Folktails" or ".IronTeeth" suffix, then retry exact match.
+ *   3. Return null if still unresolved (UnknownModContent or natural object).
+ *
+ * @example
+ *   getBuildingByEntityTemplate("Lodge.Folktails")  // → Building { templateName: "Lodge", … }
+ *   getBuildingByEntityTemplate("Path")             // → Building { templateName: "Path", … }
+ *   getBuildingByEntityTemplate("UnknownTemplate")  // → null
+ */
+export function getBuildingByEntityTemplate(template: string): Building | null {
+  const direct = buildingsByTemplateName.get(template);
+  if (direct) return direct;
+  const stripped = template.replace(/\.(Folktails|IronTeeth)$/, "");
+  return buildingsByTemplateName.get(stripped) ?? null;
+}
+
 // ---------------------------------------------------------------------------
 // Catalog integrity check — call from tests, not on module load
 // ---------------------------------------------------------------------------

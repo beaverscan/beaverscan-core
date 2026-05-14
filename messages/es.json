@@ -52,7 +52,17 @@
       "balanceTitle": "Balance de producción",
       "mapTitle": "Vista del mapa",
       "loadAnother": "Cargar otro guardado",
-      "noProductionData": "__TODO_ES__: No production data available yet."
+      "noProductionData": "__TODO_ES__: No production data available yet.",
+      "crisisBanner": {
+        "title": "Crisis detectada",
+        "body": "__TODO_ES__: Crisis detected — {criticalCount, plural, one {# critical good} other {# critical goods}} will run out in approximately {daysToCollapse} days.",
+        "cta": "Ver postmortem"
+      },
+      "deadBanner": {
+        "title": "Tu colonia ha muerto.",
+        "body": "__TODO_ES__: No beavers remain in this colony.",
+        "cta": "Ver postmortem"
+      }
     },
     "production": {
       "title": "Producción",
@@ -94,6 +104,84 @@
         "powerDeficit": "__TODO_ES__: {count, plural, one {# building is} other {# buildings are}} offline due to power deficit.",
         "allGood": "__TODO_ES__: Production looks healthy. No critical shortages detected."
       }
+    },
+    "power": {
+      "title": "Energía",
+      "subtitle": "Análisis de la red de energía mecánica de tu colonia.",
+      "emptyTitle": "No se encontraron redes eléctricas",
+      "emptyBody": "Construye una Rueda de Agua, Molino o Rueda de Potencia para crear redes eléctricas.",
+      "metrics": {
+        "totalOutput": "Producción total",
+        "totalInput": "Consumo total",
+        "deficit": "Déficit",
+        "capacityUsed": "Capacidad usada"
+      },
+      "networksHeading": "Redes",
+      "network": {
+        "label": "Red {index}",
+        "nodesCount": "{count, plural, one {# nodo} other {# nodos}}"
+      },
+      "node": {
+        "kind": {
+          "producer-constant": "Productor constante",
+          "producer-variable": "Productor variable",
+          "consumer": "Consumidor"
+        }
+      },
+      "droughtImpact": {
+        "title": "Impacto de la sequía",
+        "body": "__TODO_ES__: Under a long drought, {variableCount, plural, one {# variable generator drops} other {# variable generators drop}} to 0 — net deficit of {deficitUnderDrought} hp across {networksAffected, plural, one {# network} other {# networks}}."
+      },
+      "networkGraph": {
+        "ariaSummary": "Gráfico de red eléctrica"
+      },
+      "chipOk": "OK",
+      "chipCritical": "Déficit"
+    },
+    "postmortem": {
+      "title": "Postmortem",
+      "subtitle": "__TODO_ES__: Analysis of what went wrong in your colony.",
+      "alive": {
+        "title": "Tu colonia está viva",
+        "body": "La pantalla postmortem aparece cuando tu colonia ha perecido. ¡Sigue construyendo!",
+        "cta": "Volver al resumen"
+      },
+      "dead": {
+        "title": "Tu colonia descansa aquí.",
+        "subtitle": "Día final {finalDay} · Población final {finalPopulation}"
+      },
+      "timeline": {
+        "heading": "Línea de tiempo",
+        "event": {
+          "colonyStart": "Colonia fundada",
+          "droughtStart": "Comenzó la sequía",
+          "badtideStart": "Comenzó el badtide",
+          "foodDepleted": "Comida agotada",
+          "waterDepleted": "Agua agotada",
+          "populationCollapse": "Colapso de la población",
+          "currentDay": "Día actual"
+        },
+        "estimatedChip": "estimado"
+      },
+      "hypothesesHeading": "Causa de muerte",
+      "hypotheses": {
+        "starvation": "Inanición — se agotó la comida",
+        "thirst": "Sed — se agotó el agua",
+        "badtide": "Contaminación por badtide",
+        "power-collapse": "__TODO_ES__: Power collapse across {networksInDeficit, plural, one {# network} other {# networks}}",
+        "mass-leave": "Abandono masivo"
+      },
+      "recommendationsHeading": "Qué podrías haber hecho diferente",
+      "recommendations": {
+        "buildMoreFarms": "Construye más granjas o edificios de producción de alimentos para asegurar un suministro constante.",
+        "buildWaterStorage": "Amplía el almacenamiento y recolección de agua para sobrevivir sequías más largas.",
+        "filterBadwater": "__TODO_ES__: Install badwater filters near your water sources before a badtide hits.",
+        "addConstantPower": "__TODO_ES__: Add constant power generators to {networksInDeficit, plural, one {# network} other {# networks}} to avoid collapse during drought.",
+        "monitorWellbeing": "Vigila el bienestar de los castores — los colonos infelices se irán.",
+        "colonyHealthy": "Tu colonia parece saludable. No se detectaron problemas críticos."
+      },
+      "shareDisabled": "Compartir este postmortem →",
+      "shareDisabledTooltip": "__TODO_ES__: Sharing coming in week 9-10"
     },
     "survival": {
       "title": "Supervivencia",
@@ -141,6 +229,7 @@
   "mapCanvas": {
     "ariaLabelElevation": "__TODO_ES__: Map view, elevation layer, {x} by {y} tiles",
     "ariaLabelBuildings": "__TODO_ES__: Map view, buildings layer, {x} by {y} tiles",
+    "ariaLabelPopulation": "__TODO_ES__: Map view, population layer, {x} by {y} tiles",
     "tableCaption": "__TODO_ES__: Buildings on map",
     "tableColBuilding": "__TODO_ES__: Building",
     "tableColCategory": "__TODO_ES__: Category",

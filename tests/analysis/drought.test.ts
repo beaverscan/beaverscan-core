@@ -38,8 +38,9 @@ function makeWorld(
 ): WorldFile {
   return {
     GameVersion: "1.0.13.1",
+    // 1.0 schema: MapSize.Size.{X,Y} (nested)
     Singletons: {
-      MapSize: { X: 4, Y: 4 },
+      MapSize: { Size: { X: 4, Y: 4 } },
       ...singletons,
     } as WorldFile["Singletons"],
     Entities: entities,
@@ -51,7 +52,7 @@ function makeEntity(
   templateName: string,
   components: Record<string, unknown>
 ) {
-  return { Id: id, TemplateName: templateName, Components: components };
+  return { Id: id, Template: templateName, Components: components };
 }
 
 function makeWorldWithWeather(opts: {
@@ -76,19 +77,24 @@ function makeWorldWithWeather(opts: {
     WeatherDurationService: svc,
   };
 
-  if (opts.adults !== undefined || opts.children !== undefined) {
-    singletons["PopulationService"] = {
-      NumberOfAdults: opts.adults ?? 0,
-      NumberOfChildren: opts.children ?? 0,
-      NumberOfBots: 0,
-    };
+  // 1.0 schema: population from entities, not PopulationService singleton.
+  const entities: WorldFile["Entities"] = [];
+
+  if (opts.adults !== undefined && opts.adults > 0) {
+    for (let i = 0; i < opts.adults; i++) {
+      entities.push(makeEntity(`adult-${i}`, "BeaverAdult", { Character: { Alive: true } }));
+    }
+  }
+  if (opts.children !== undefined && opts.children > 0) {
+    for (let i = 0; i < opts.children; i++) {
+      entities.push(makeEntity(`child-${i}`, "BeaverChild", { Character: { Alive: true } }));
+    }
   }
 
-  const entities: WorldFile["Entities"] = [];
   if (opts.waterStock !== undefined && opts.waterStock > 0) {
     entities.push(
       makeEntity("water-store", "Reservoir", {
-        Buildable: { IsFinished: true },
+        BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
         Inventory: {
           Storage: [{ Good: { Id: "Water" }, Amount: opts.waterStock }],
         },
@@ -98,7 +104,7 @@ function makeWorldWithWeather(opts: {
   if (opts.foodStock !== undefined && opts.foodStock > 0 && FOOD_GOOD_IDS.length > 0) {
     entities.push(
       makeEntity("food-store", "Warehouse", {
-        Buildable: { IsFinished: true },
+        BlockObject: { Coordinates: { X: 1, Y: 0, Z: 0 } },
         Inventory: {
           Storage: [{ Good: { Id: FOOD_GOOD_IDS[0] }, Amount: opts.foodStock }],
         },

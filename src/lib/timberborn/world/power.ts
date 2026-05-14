@@ -66,7 +66,7 @@ export function getPowerNodes(world: WorldFile): PowerNode[] {
 
     nodes.push({
       entityId: entity.Id,
-      templateName: entity.TemplateName,
+      templateName: entity.Template,
       input,
       output,
     });

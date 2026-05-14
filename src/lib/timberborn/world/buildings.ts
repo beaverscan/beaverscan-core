@@ -1,14 +1,14 @@
 // Pure helper: extracts finished building positions from a WorldFile for map rendering.
 // No DOM access. No React. Suitable for use in analysis pipelines and tests.
 //
+// A "finished building" in 1.0 saves is defined by the absence of construction/natural-resource
+// components — NOT by Buildable.IsFinished (which does not exist in 1.0 saves).
+//
 // Coordinate narrowing strategy (tolerant, in priority order):
 //   1. Components.BlockObject.Coordinates
 //   2. Components.CoordinateBlock.Coordinates
 //   3. Components.PositionableBlock.Coordinates
 // If none matches, the building is excluded from the result set.
-// This is intentionally narrower than countFinishedBuildings(), which does not
-// require coordinates. The discrepancy is documented — callers that need a raw
-// count should use countFinishedBuildings(); callers rendering a map use this.
 
 import type { WorldFile, Entity } from "../types";
 import type { BuildingCategory } from "../catalog";
@@ -21,7 +21,7 @@ import { getBuilding } from "../catalog";
 export interface BuildingPoint {
   /** Entity Id from the save. Stable within a single save file. */
   entityId: string;
-  /** Game prefab TemplateName, e.g. "LumberjackFlag". */
+  /** Game prefab Template name, e.g. "LumberjackFlag.Folktails". */
   templateName: string;
   /**
    * BuildingCategory from the catalog, or null when the template is not in the
@@ -40,11 +40,6 @@ export interface BuildingPoint {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-/**
- * Narrows an unknown value to a plain object (not null, not array).
- * Mirrors the same guard used in summary.ts — kept local to avoid a shared
- * import that would couple this module to the internal helpers.
- */
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -84,6 +79,25 @@ function resolveCoordinates(
   return null;
 }
 
+/**
+ * Returns true when this entity is a finished building per 1.0 save schema.
+ *
+ * Must have BlockObject AND must NOT be a natural resource or under construction.
+ * Buildable.IsFinished does NOT exist in 1.0 saves — do not check it.
+ */
+function isFinishedBuilding1_0(components: Record<string, unknown>): boolean {
+  if (!("BlockObject" in components)) return false;
+  if ("Growable" in components) return false;
+  if ("LivingNaturalResource" in components) return false;
+  if ("LivingWaterNaturalResource" in components) return false;
+  if ("ConstructionSite" in components) return false;
+  // NOTE: do NOT exclude "Inventory:ConstructionSite". It persists on many
+  // finished buildings as leftover construction-material inventory (≈35% of
+  // built blocks in a late-game save). Only the bare "ConstructionSite"
+  // component flags an actively under-construction entity.
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Public function
 // ---------------------------------------------------------------------------
@@ -92,12 +106,10 @@ function resolveCoordinates(
  * Extracts all finished buildings that have resolvable grid coordinates.
  *
  * A building is included when ALL of these are true:
- *   1. Components.Buildable.IsFinished === true
+ *   1. isFinishedBuilding1_0() returns true (has BlockObject, no construction/natural flags)
  *   2. Coordinates can be resolved via the tolerant fallback chain
  *
- * Buildings that are finished but have no coordinates (e.g. beavers, flags,
- * loose resources) are silently excluded. This differs from countFinishedBuildings()
- * which counts all finished entities regardless of coordinate availability.
+ * Buildings that are finished but have no coordinates are silently excluded.
  */
 export function getFinishedBuildingPoints(world: WorldFile): BuildingPoint[] {
   const entities = world.Entities;
@@ -111,21 +123,18 @@ export function getFinishedBuildingPoints(world: WorldFile): BuildingPoint[] {
 
     if (!isPlainObject(components)) continue;
 
-    // Check Buildable.IsFinished
-    const buildable = components["Buildable"];
-    if (!isPlainObject(buildable)) continue;
-    if (buildable["IsFinished"] !== true) continue;
+    if (!isFinishedBuilding1_0(components)) continue;
 
     // Resolve coordinates via tolerant fallback chain
     const coords = resolveCoordinates(components);
     if (coords === null) continue;
 
     // Catalog lookup for category (null when template is unknown)
-    const catalogEntry = getBuilding(entity.TemplateName);
+    const catalogEntry = getBuilding(entity.Template);
 
     points.push({
       entityId: entity.Id,
-      templateName: entity.TemplateName,
+      templateName: entity.Template,
       category: catalogEntry?.category ?? null,
       x: coords.x,
       y: coords.y,

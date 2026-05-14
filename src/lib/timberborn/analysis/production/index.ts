@@ -2,16 +2,17 @@
 //
 // ## i18n keys produced
 //
-// All keys live under the "dashboard.production.recommendations" namespace.
+// Keys are sub-keys (no namespace prefix). The UI layer resolves them within
+// the "dashboard.production" namespace via useTranslations("dashboard.production").
 // UI engineer must provide translations for all keys listed below.
 //
-// | Key                                                          | Params                        | Severity |
-// |--------------------------------------------------------------|-------------------------------|----------|
-// | dashboard.production.recommendations.criticalShortage        | good: string, days: number    | critical |
-// | dashboard.production.recommendations.lowMargin               | good: string, days: number    | warning  |
-// | dashboard.production.recommendations.idleNoWorker            | count: number                 | warning  |
-// | dashboard.production.recommendations.powerDeficit            | count: number                 | warning  |
-// | dashboard.production.recommendations.allGood                 | (none)                        | ok       |
+// | Key                               | Params                        | Severity |
+// |-----------------------------------|-------------------------------|----------|
+// | recommendations.criticalShortage  | good: string, days: number    | critical |
+// | recommendations.lowMargin         | good: string, days: number    | warning  |
+// | recommendations.idleNoWorker      | count: number                 | warning  |
+// | recommendations.powerDeficit      | count: number                 | warning  |
+// | recommendations.allGood           | (none)                        | ok       |
 
 export type {
   Severity,

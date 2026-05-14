@@ -14,8 +14,9 @@
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { Users, CalendarDays, Building2, FolderOpen } from "lucide-react";
+import { Users, CalendarDays, Building2, FolderOpen, AlertTriangle, Skull } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 import { useWorldStatus, useWorldResult, useWorldActions } from "@/hooks/use-world";
 import { MetricCard } from "@/components/ui-beaverscan/metric-card";
 import { BalanceRow } from "@/components/ui-beaverscan/balance-row";
@@ -33,7 +34,10 @@ import {
   computeProductionBalance,
   createCatalogPort,
 } from "@/lib/timberborn/analysis/production";
+import { computePowerSummary } from "@/lib/timberborn/analysis/power";
+import { detectCrisis, buildPostmortem } from "@/lib/timberborn/analysis/postmortem";
 import type { Locale } from "@/i18n/routing";
+import type { CrisisSignal } from "@/lib/timberborn/analysis/postmortem";
 
 type DashboardOverviewProps = {
   locale: Locale;
@@ -53,22 +57,23 @@ export function DashboardOverview({
   // TOP 4 production balance rows sorted by consumptionPerDay desc.
   // Computed once per world change. Must be called unconditionally (hooks rule).
   // Returns empty array when world is null.
-  // reason: domain emits zero-activity entries for recipes with cycleHours=null;
-  // overview hides them so the top-4 always shows meaningful goods.
+  // Note: the domain now filters out cycleHours=null recipes at source (A-NEW-6),
+  // so no post-filter is needed here. All entries in balance have meaningful data.
   const world = result?.world ?? null;
-  const top4Balance = useMemo(() => {
-    if (world === null) return [];
+
+  const analysisData = useMemo(() => {
+    if (world === null) return null;
     const catalog = createCatalogPort();
     const balance = computeProductionBalance(world, catalog);
-    return balance
-      .filter(
-        (b) =>
-          b.productionPerDay > 0 ||
-          b.consumptionPerDay > 0 ||
-          b.currentStock > 0
-      )
-      .slice(0, 4);
+    const power = computePowerSummary(world);
+    const crisis = detectCrisis(world, balance);
+    const postmortem = buildPostmortem(world, balance, power);
+    return { balance, crisis, postmortem };
   }, [world]);
+
+  const top4Balance = analysisData?.balance.slice(0, 4) ?? [];
+  const crisis: CrisisSignal | null = analysisData?.crisis ?? null;
+  const isDead: boolean = analysisData?.postmortem.isDead ?? false;
 
   // ── Empty / not-ready state ────────────────────────────────────────────────
   if (status !== "ready" || result === null) {
@@ -128,6 +133,81 @@ export function DashboardOverview({
       {/* VersionBanner — sticky top, only when needed */}
       {shouldShowVersionBanner(version) && (
         <VersionBanner versionInfo={version} />
+      )}
+
+      {/* Dead banner — colony is fully dead, link to postmortem */}
+      {isDead && (
+        <div
+          role="alert"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "12px",
+            padding: "12px 16px",
+            borderRadius: "var(--radius-card)",
+            background: "color-mix(in srgb, var(--color-danger) 10%, var(--color-surface))",
+            border: "1px solid var(--color-danger)",
+          }}
+        >
+          <Skull
+            size={18}
+            strokeWidth={1.5}
+            aria-hidden
+            style={{ color: "var(--color-danger)", flexShrink: 0 }}
+          />
+          <p
+            style={{
+              fontFamily: "var(--font-sans)",
+              fontSize: "0.875rem",
+              color: "var(--color-text)",
+              flex: "1 1 auto",
+            }}
+          >
+            {t("deadBanner.title")}
+          </p>
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/dashboard/postmortem">{t("deadBanner.cta")}</Link>
+          </Button>
+        </div>
+      )}
+
+      {/* Crisis banner — colony alive but in critical trouble */}
+      {!isDead && crisis !== null && crisis.hasCrisis && (
+        <div
+          role="alert"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "12px",
+            padding: "12px 16px",
+            borderRadius: "var(--radius-card)",
+            background: "color-mix(in srgb, var(--color-warning) 10%, var(--color-surface))",
+            border: "1px solid var(--color-warning)",
+          }}
+        >
+          <AlertTriangle
+            size={18}
+            strokeWidth={1.5}
+            aria-hidden
+            style={{ color: "var(--color-warning)", flexShrink: 0 }}
+          />
+          <p
+            style={{
+              fontFamily: "var(--font-sans)",
+              fontSize: "0.875rem",
+              color: "var(--color-text)",
+              flex: "1 1 auto",
+            }}
+          >
+            {t("crisisBanner.body", {
+              criticalCount: crisis.criticalGoods.length,
+              daysToCollapse: crisis.estimatedDaysToCollapse ?? "?",
+            })}
+          </p>
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/dashboard/postmortem">{t("crisisBanner.cta")}</Link>
+          </Button>
+        </div>
       )}
 
       {/* Top bar: settlement name + load another */}

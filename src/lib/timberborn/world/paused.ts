@@ -9,17 +9,20 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Returns true when the entity has a Pausable component with Paused === true.
- * Defaults to false when the component is absent or Paused is not a boolean true.
+ * Returns true when the entity has a PausableBuilding (1.0) or Pausable (pre-1.0)
+ * component with Paused === true.
  *
- * Per decision D3: tolerant narrowing — absent component means not paused.
- * TODO: verify component key name ("Pausable") against real 1.0 fixtures.
+ * In Timberborn 1.0 the component key is "PausableBuilding". The legacy key
+ * "Pausable" is tried as a fallback for pre-1.0 save compatibility.
+ *
+ * Defaults to false when the component is absent or Paused is not a boolean true.
  */
 export function isPaused(entity: Entity): boolean {
   const components = entity.Components;
   if (!isPlainObject(components)) return false;
 
-  const pausable = components["Pausable"];
+  // 1.0 key first, legacy fallback second.
+  const pausable = components["PausableBuilding"] ?? components["Pausable"];
   if (!isPlainObject(pausable)) return false;
 
   return pausable["Paused"] === true;

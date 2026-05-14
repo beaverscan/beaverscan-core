@@ -8,6 +8,8 @@
  *   2. Dashboard empty state (/en/dashboard) — store is idle (EmptyState shown).
  *   3. Production dashboard empty state (/en/dashboard/production) — EmptyState shown.
  *   4. Survival dashboard empty state (/en/dashboard/survival) — EmptyState shown.
+ *   5. Power dashboard empty state (/en/dashboard/power) — EmptyState shown.
+ *   6. Postmortem dashboard empty state (/en/dashboard/postmortem) — EmptyState shown.
  *
  * All dashboard routes are measured with an empty Zustand store (no save loaded).
  * This is intentional for CI/smoke Lighthouse runs. Measuring the loaded-state
@@ -243,6 +245,26 @@ async function main(): Promise<void> {
         path: "/en/dashboard/survival",
         form: "desktop",
         name: "survival-empty-desktop",
+      },
+      {
+        path: "/en/dashboard/power",
+        form: "mobile",
+        name: "power-empty-mobile",
+      },
+      {
+        path: "/en/dashboard/power",
+        form: "desktop",
+        name: "power-empty-desktop",
+      },
+      {
+        path: "/en/dashboard/postmortem",
+        form: "mobile",
+        name: "postmortem-empty-mobile",
+      },
+      {
+        path: "/en/dashboard/postmortem",
+        form: "desktop",
+        name: "postmortem-empty-desktop",
       },
     ];
 

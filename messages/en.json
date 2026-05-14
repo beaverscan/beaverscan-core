@@ -52,7 +52,17 @@
       "balanceTitle": "Production balance",
       "mapTitle": "Map overview",
       "loadAnother": "Load another save",
-      "noProductionData": "No production data available yet."
+      "noProductionData": "No production data available yet.",
+      "crisisBanner": {
+        "title": "Crisis detected",
+        "body": "Crisis detected — {criticalCount, plural, one {# critical good} other {# critical goods}} will run out in approximately {daysToCollapse} days.",
+        "cta": "View postmortem"
+      },
+      "deadBanner": {
+        "title": "Your colony has died.",
+        "body": "No beavers remain in this colony.",
+        "cta": "View postmortem"
+      }
     },
     "production": {
       "title": "Production",
@@ -94,6 +104,84 @@
         "powerDeficit": "{count, plural, one {# building is} other {# buildings are}} offline due to power deficit.",
         "allGood": "Production looks healthy. No critical shortages detected."
       }
+    },
+    "power": {
+      "title": "Power",
+      "subtitle": "Mechanical power network analysis across your colony.",
+      "emptyTitle": "No power networks found",
+      "emptyBody": "Build a Water Wheel, Windmill, or Power Wheel to create power networks.",
+      "metrics": {
+        "totalOutput": "Total output",
+        "totalInput": "Total input",
+        "deficit": "Deficit",
+        "capacityUsed": "Capacity used"
+      },
+      "networksHeading": "Networks",
+      "network": {
+        "label": "Network {index}",
+        "nodesCount": "{count, plural, one {# node} other {# nodes}}"
+      },
+      "node": {
+        "kind": {
+          "producer-constant": "Constant producer",
+          "producer-variable": "Variable producer",
+          "consumer": "Consumer"
+        }
+      },
+      "droughtImpact": {
+        "title": "Drought impact",
+        "body": "Under a long drought, {variableCount, plural, one {# variable generator drops} other {# variable generators drop}} to 0 — net deficit of {deficitUnderDrought} hp across {networksAffected, plural, one {# network} other {# networks}}."
+      },
+      "networkGraph": {
+        "ariaSummary": "Power network graph"
+      },
+      "chipOk": "OK",
+      "chipCritical": "Deficit"
+    },
+    "postmortem": {
+      "title": "Postmortem",
+      "subtitle": "Analysis of what went wrong in your colony.",
+      "alive": {
+        "title": "Your colony is alive",
+        "body": "The postmortem screen appears when your colony has perished. Keep building!",
+        "cta": "Back to overview"
+      },
+      "dead": {
+        "title": "Your colony rests here.",
+        "subtitle": "Final day {finalDay} · Final population {finalPopulation}"
+      },
+      "timeline": {
+        "heading": "Timeline",
+        "event": {
+          "colonyStart": "Colony founded",
+          "droughtStart": "Drought began",
+          "badtideStart": "Badtide began",
+          "foodDepleted": "Food depleted",
+          "waterDepleted": "Water depleted",
+          "populationCollapse": "Population collapsed",
+          "currentDay": "Current day"
+        },
+        "estimatedChip": "estimated"
+      },
+      "hypothesesHeading": "Cause of death",
+      "hypotheses": {
+        "starvation": "Starvation — food ran out",
+        "thirst": "Thirst — water ran out",
+        "badtide": "Badtide contamination",
+        "power-collapse": "Power collapse across {networksInDeficit, plural, one {# network} other {# networks}}",
+        "mass-leave": "Mass abandonment"
+      },
+      "recommendationsHeading": "What you could have done differently",
+      "recommendations": {
+        "buildMoreFarms": "Build more farms or food-producing buildings to ensure a steady food supply.",
+        "buildWaterStorage": "Expand water storage and collection to survive longer droughts.",
+        "filterBadwater": "Install badwater filters near your water sources before a badtide hits.",
+        "addConstantPower": "Add constant power generators (Power Wheels, Engine Houses) to {networksInDeficit, plural, one {# network} other {# networks}} to avoid collapse during drought.",
+        "monitorWellbeing": "Monitor beaver wellbeing — unhappy colonists will leave.",
+        "colonyHealthy": "Your colony appears healthy. No critical issues were detected."
+      },
+      "shareDisabled": "Share this post-mortem →",
+      "shareDisabledTooltip": "Sharing coming in week 9-10"
     },
     "survival": {
       "title": "Survival",
@@ -141,6 +229,7 @@
   "mapCanvas": {
     "ariaLabelElevation": "Map view, elevation layer, {x} by {y} tiles",
     "ariaLabelBuildings": "Map view, buildings layer, {x} by {y} tiles",
+    "ariaLabelPopulation": "Map view, population layer, {x} by {y} tiles",
     "tableCaption": "Buildings on map",
     "tableColBuilding": "Building",
     "tableColCategory": "Category",

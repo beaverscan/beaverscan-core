@@ -36,53 +36,53 @@ function make4x4World() {
       // Finished lodge — known catalog template, has BlockObject coords
       {
         Id: "ent-001",
-        TemplateName: "Lodge",
+        Template: "Lodge",
         Components: {
-          Buildable: { IsFinished: true },
+          // 1.0 schema: finished = has BlockObject, no ConstructionSite/natural flags
           BlockObject: { Coordinates: { X: 1, Y: 1, Z: 1 }, Orientation: "Cw0" },
         },
       },
-      // Finished lumberyard — uses CoordinateBlock as fallback
+      // Finished lumberyard — coord fallback via CoordinateBlock (BlockObject present but no Coordinates)
       {
         Id: "ent-002",
-        TemplateName: "Lumberyard",
+        Template: "Lumberyard",
         Components: {
-          Buildable: { IsFinished: true },
+          BlockObject: {},
           CoordinateBlock: { Coordinates: { X: 2, Y: 2, Z: 3 }, Orientation: "Cw0" },
         },
       },
-      // Finished unknown template — not in catalog, uses PositionableBlock fallback
+      // Finished unknown template — not in catalog, uses PositionableBlock for coord fallback
       {
         Id: "ent-003",
-        TemplateName: "FutureGameBuilding",
+        Template: "FutureGameBuilding",
         Components: {
-          Buildable: { IsFinished: true },
+          BlockObject: {},
           PositionableBlock: { Coordinates: { X: 3, Y: 0, Z: 2 }, Orientation: "Cw90" },
         },
       },
       // Finished building without any coordinate component — excluded from map
       {
         Id: "ent-004",
-        TemplateName: "Lodge",
+        Template: "Lodge",
         Components: {
-          Buildable: { IsFinished: true },
-          // no BlockObject / CoordinateBlock / PositionableBlock
+          BlockObject: {},
+          // no Coordinates in any fallback — will be excluded from map
         },
       },
-      // Unfinished building — excluded
+      // Under-construction building — excluded
       {
         Id: "ent-005",
-        TemplateName: "Lodge",
+        Template: "Lodge",
         Components: {
-          Buildable: { IsFinished: false },
           BlockObject: { Coordinates: { X: 0, Y: 0, Z: 1 }, Orientation: "Cw0" },
+          ConstructionSite: {},
         },
       },
-      // Beaver — no Buildable, excluded
+      // Beaver — no BlockObject, excluded
       {
         Id: "ent-006",
-        TemplateName: "BeaverAdult",
-        Components: {},
+        Template: "BeaverAdult",
+        Components: { Character: { Alive: true } },
       },
     ],
   });

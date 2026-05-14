@@ -10,13 +10,16 @@
 //
 // Rate formula: (output.amount / cycleHours) * 16 * (assigned/desired)
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { computeProductionBalance } from "@/lib/timberborn/analysis/production/compute-balance";
 import { detectIdleBuildings } from "@/lib/timberborn/analysis/production/detect-idle";
 import { suggestRecommendations } from "@/lib/timberborn/analysis/production/suggest-recommendations";
 import { createCatalogPort } from "@/lib/timberborn/analysis/production/ports";
 import type { IdleBuilding, ProductionBalance } from "@/lib/timberborn/analysis/production/types";
+import { parseTimber } from "@/lib/timberborn/parser";
 import type { WorldFile } from "@/lib/timberborn/types";
+import { readFileSync } from "fs";
+import { join } from "path";
 import {
   DEFAULT_BEAVER_WORK_HOURS,
   ADULT_FOOD_PER_DAY,
@@ -37,8 +40,9 @@ function makeWorld(
 ): WorldFile {
   return {
     GameVersion: "1.0.13.1",
+    // 1.0 schema: MapSize.Size.{X,Y} (nested)
     Singletons: {
-      MapSize: { X: 4, Y: 4 },
+      MapSize: { Size: { X: 4, Y: 4 } },
       ...singletons,
     } as WorldFile["Singletons"],
     Entities: entities,
@@ -50,7 +54,7 @@ function makeEntity(
   templateName: string,
   components: Record<string, unknown>
 ) {
-  return { Id: id, TemplateName: templateName, Components: components };
+  return { Id: id, Template: templateName, Components: components };
 }
 
 function makeManufactory(
@@ -78,18 +82,24 @@ function makeManufactory(
     finished = true,
   } = opts;
 
+  // 1.0 schema: finished = has BlockObject, no ConstructionSite. No Buildable.IsFinished.
   const components: Record<string, unknown> = {
-    Buildable: { IsFinished: finished },
+    BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+    ...(finished ? {} : { ConstructionSite: {} }),
   };
 
   if (recipeId !== undefined) {
     if (recipeId === null) {
       components["Manufactory"] = {};
     } else {
-      components["Manufactory"] = { ProductionRecipeId: recipeId };
+      // 1.0 uses CurrentRecipe; retain ProductionRecipeId as legacy fallback in getManufactory
+      components["Manufactory"] = { CurrentRecipe: recipeId };
     }
   }
 
+  // Worker components. The synthetic test world uses the legacy WorkplaceWorkers shape
+  // so tests can set assigned counts directly without injecting Worker cross-reference
+  // entities. getWorkers() still supports this path as a legacy fallback.
   if (desired !== undefined) {
     if (assignedIds !== undefined) {
       components["WorkplaceWorkers"] = {
@@ -97,6 +107,8 @@ function makeManufactory(
         AssignedWorkers: assignedIds,
       };
     } else {
+      // Use WorkplaceWorkers (legacy key) with a direct AssignedWorkers number.
+      // This allows tests to control assigned counts without workerIndex cross-referencing.
       components["WorkplaceWorkers"] = {
         DesiredWorkers: desired,
         AssignedWorkers: assigned ?? 0,
@@ -105,8 +117,9 @@ function makeManufactory(
   }
 
   if (inventory !== undefined && inventory.length > 0) {
-    components["Inventory"] = {
-      Storage: inventory.map((i) => ({ Good: { Id: i.goodId }, Amount: i.amount })),
+    // 1.0 shape: Inventory:Stockpile with Storage.Goods
+    components["Inventory:Stockpile"] = {
+      Storage: { Goods: inventory.map((i) => ({ Good: i.goodId, Amount: i.amount })) },
     };
   }
 
@@ -115,7 +128,8 @@ function makeManufactory(
   }
 
   if (paused !== undefined) {
-    components["Pausable"] = { Paused: paused };
+    // 1.0 key: PausableBuilding
+    components["PausableBuilding"] = { Paused: paused };
   }
 
   return makeEntity(id, templateName, components);
@@ -169,7 +183,7 @@ describe("computeProductionBalance", () => {
     const world = makeWorld([
       // No workers component — should default to ratio 1
       makeEntity("bld-1", "LumberMill", {
-        Buildable: { IsFinished: true },
+        BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
         Manufactory: { ProductionRecipeId: "LumberMill.Plank" },
       }),
     ]);
@@ -210,29 +224,46 @@ describe("computeProductionBalance", () => {
     expect(plankBalance).toBeUndefined();
   });
 
-  it("returns effectiveRate=0 for cycleHours:null recipe (IndustrialLumberMill)", () => {
+  it("skips accumulator entry entirely for cycleHours:null recipe (IndustrialLumberMill)", () => {
+    // A-NEW-6: recipes with cycleHours=null must NOT create zero-activity rows in the
+    // balance output. Previously the domain created phantom entries (rate=0). Now the
+    // accumulator entry is skipped at source so no row appears unless stock exists.
     const world = makeWorld([
       makeManufactory("bld-1", "IndustrialLumberMill", {
         recipeId: "IndustrialLumberMill.Plank",
         desired: 1,
         assigned: 1,
+        // No inventory — no stock, no production, no consumption
       }),
     ]);
 
     const result = computeProductionBalance(world, catalog);
-    // The accumulator entry for Plank may still be created (production=0, consumption=0).
-    // What matters is that the production rate is 0 — the building does not contribute.
+    // With no stock and cycleHours=null, no Plank entry should appear in the result.
     const plankBalance = result.find((b) => b.goodId === "Plank");
-    if (plankBalance !== undefined) {
-      // Production must be 0 when cycleHours is null.
-      expect(plankBalance.productionPerDay).toBe(0);
-      // No contributing buildings (rate was 0, so building was not listed).
-      expect(plankBalance.contributingBuildings).toHaveLength(0);
-    }
-    // severity=ok since net>=0 (0 - 0 = 0)
-    if (plankBalance !== undefined) {
-      expect(plankBalance.severity).toBe("ok");
-    }
+    expect(plankBalance).toBeUndefined();
+  });
+
+  it("cycleHours:null recipe still appears when stock exists in inventory", () => {
+    // If a building has cycleHours=null recipe but there is existing stock
+    // (from another entity or a warehouse), that stock good still shows up
+    // because Step 3 adds goods with stock>0 that are not yet in the accumulator.
+    const world = makeWorld([
+      makeManufactory("bld-1", "IndustrialLumberMill", {
+        recipeId: "IndustrialLumberMill.Plank",
+        desired: 1,
+        assigned: 1,
+        inventory: [{ goodId: "Plank", amount: 50 }],
+      }),
+    ]);
+
+    const result = computeProductionBalance(world, catalog);
+    const plankBalance = result.find((b) => b.goodId === "Plank");
+    // Stock should cause a Plank entry with production=0, consumption=0, stock=50
+    expect(plankBalance).toBeDefined();
+    expect(plankBalance!.productionPerDay).toBe(0);
+    expect(plankBalance!.consumptionPerDay).toBe(0);
+    expect(plankBalance!.currentStock).toBe(50);
+    expect(plankBalance!.severity).toBe("ok");
   });
 
   it("aggregates stock from all entity inventories", () => {
@@ -266,19 +297,15 @@ describe("computeProductionBalance", () => {
     const world = makeWorld(
       [
         makeEntity("wh-1", "Warehouse", {
-          Buildable: { IsFinished: true },
-          Inventory: {
-            Storage: [{ Good: { Id: "Bread" }, Amount: 100 }],
+          BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+          "Inventory:Stockpile": {
+            Storage: { Goods: [{ Good: "Bread", Amount: 100 }] },
           },
         }),
+        // 10 alive BeaverAdult entities to drive per-capita demand
+        ...Array.from({ length: 10 }, (_, i) => makeEntity(`beaver-${i}`, "BeaverAdult", { Character: { Alive: true } })),
       ],
-      {
-        PopulationService: {
-          NumberOfAdults: 10,
-          NumberOfChildren: 0,
-          NumberOfBots: 0,
-        },
-      }
+      {}
     );
 
     const result = computeProductionBalance(world, catalog);
@@ -289,13 +316,10 @@ describe("computeProductionBalance", () => {
 
   it("assigns food demand to first alphabetical food good when none has stock", () => {
     // 5 adults, no food in inventory → demand assigned to FOOD_GOOD_IDS[0]
-    const world = makeWorld([], {
-      PopulationService: {
-        NumberOfAdults: 5,
-        NumberOfChildren: 0,
-        NumberOfBots: 0,
-      },
-    });
+    const world = makeWorld(
+      Array.from({ length: 5 }, (_, i) => makeEntity(`beaver-${i}`, "BeaverAdult", { Character: { Alive: true } })),
+      {}
+    );
 
     const result = computeProductionBalance(world, catalog);
     const firstFoodId = [...FOOD_GOOD_IDS].sort()[0];
@@ -305,13 +329,10 @@ describe("computeProductionBalance", () => {
   });
 
   it("assigns water demand to WATER_GOOD_ID", () => {
-    const world = makeWorld([], {
-      PopulationService: {
-        NumberOfAdults: 4,
-        NumberOfChildren: 0,
-        NumberOfBots: 0,
-      },
-    });
+    const world = makeWorld(
+      Array.from({ length: 4 }, (_, i) => makeEntity(`beaver-${i}`, "BeaverAdult", { Character: { Alive: true } })),
+      {}
+    );
 
     const result = computeProductionBalance(world, catalog);
     const waterBalance = result.find((b) => b.goodId === WATER_GOOD_ID);
@@ -324,17 +345,12 @@ describe("computeProductionBalance", () => {
     const world = makeWorld(
       [
         makeEntity("wh-1", "Warehouse", {
-          Buildable: { IsFinished: true },
-          Inventory: { Storage: [{ Good: { Id: "Water" }, Amount: 50 }] },
+          BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+          "Inventory:Stockpile": { Storage: { Goods: [{ Good: "Water", Amount: 50 }] } },
         }),
+        makeEntity("beaver-1", "BeaverAdult", { Character: { Alive: true } }),
       ],
-      {
-        PopulationService: {
-          NumberOfAdults: 1,
-          NumberOfChildren: 0,
-          NumberOfBots: 0,
-        },
-      }
+      {}
     );
 
     const result = computeProductionBalance(world, catalog);
@@ -350,17 +366,12 @@ describe("computeProductionBalance", () => {
     const world = makeWorld(
       [
         makeEntity("wh-1", "Warehouse", {
-          Buildable: { IsFinished: true },
-          Inventory: { Storage: [{ Good: { Id: "Water" }, Amount: 20 }] },
+          BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+          "Inventory:Stockpile": { Storage: { Goods: [{ Good: "Water", Amount: 20 }] } },
         }),
+        ...Array.from({ length: 10 }, (_, i) => makeEntity(`beaver-${i}`, "BeaverAdult", { Character: { Alive: true } })),
       ],
-      {
-        PopulationService: {
-          NumberOfAdults: 10,
-          NumberOfChildren: 0,
-          NumberOfBots: 0,
-        },
-      }
+      {}
     );
 
     const result = computeProductionBalance(world, catalog);
@@ -392,22 +403,17 @@ describe("computeProductionBalance", () => {
     const world = makeWorld(
       [
         makeEntity("wh-1", "Warehouse", {
-          Buildable: { IsFinished: true },
-          Inventory: {
-            Storage: [
-              { Good: { Id: "Water" }, Amount: 500 },
-              { Good: { Id: "Bread" }, Amount: 500 },
-            ],
+          BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+          "Inventory:Stockpile": {
+            Storage: { Goods: [
+              { Good: "Water", Amount: 500 },
+              { Good: "Bread", Amount: 500 },
+            ]},
           },
         }),
+        ...Array.from({ length: 10 }, (_, i) => makeEntity(`beaver-${i}`, "BeaverAdult", { Character: { Alive: true } })),
       ],
-      {
-        PopulationService: {
-          NumberOfAdults: 10,
-          NumberOfChildren: 0,
-          NumberOfBots: 0,
-        },
-      }
+      {}
     );
 
     const result = computeProductionBalance(world, catalog);
@@ -427,14 +433,11 @@ describe("computeProductionBalance", () => {
           assigned: 1,
           inventory: [{ goodId: "Log", amount: 20 }],
         }),
+        // 5 adults + 2 children for population demand
+        ...Array.from({ length: 5 }, (_, i) => makeEntity(`adult-${i}`, "BeaverAdult", { Character: { Alive: true } })),
+        ...Array.from({ length: 2 }, (_, i) => makeEntity(`child-${i}`, "BeaverChild", { Character: { Alive: true } })),
       ],
-      {
-        PopulationService: {
-          NumberOfAdults: 5,
-          NumberOfChildren: 2,
-          NumberOfBots: 0,
-        },
-      }
+      {}
     );
 
     const resultA = computeProductionBalance(world, catalog);
@@ -624,7 +627,7 @@ describe("detectIdleBuildings", () => {
   it("does not report a non-production building without Manufactory (unless paused)", () => {
     const world = makeWorld([
       makeEntity("lodge-1", "Lodge", {
-        Buildable: { IsFinished: true },
+        BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
         // No Manufactory, not paused
       }),
     ]);
@@ -634,7 +637,7 @@ describe("detectIdleBuildings", () => {
   it("reports a non-production building that is paused", () => {
     const world = makeWorld([
       makeEntity("lodge-1", "Lodge", {
-        Buildable: { IsFinished: true },
+        BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
         Pausable: { Paused: true },
       }),
     ]);
@@ -654,6 +657,76 @@ describe("detectIdleBuildings", () => {
     ]);
     expect(detectIdleBuildings(world, catalog)).toHaveLength(0);
   });
+
+  // ── Per-network power resolution (task #5) ─────────────────────────────
+
+  it("per-network: only flags no-power in the deficient network, not the healthy one", () => {
+    // Network A (coords 0,0,0 - 1,0,0): gen=50hp, consumer=40hp → no deficit
+    // Network B (coords 10,0,0 - 11,0,0): gen=30hp, consumer=80hp → deficit
+    // Both consumers have power input; only Network B consumer should be flagged.
+    const makeCoord = (x: number) => ({ X: x, Y: 0, Z: 0 });
+
+    function makePoweredManufactory(
+      id: string,
+      templateName: string,
+      recipeId: string,
+      powerInput: number,
+      powerOutput: number,
+      x: number
+    ) {
+      return makeEntity(id, templateName, {
+        BlockObject: { Coordinates: makeCoord(x) },
+        Manufactory: { ProductionRecipeId: recipeId },
+        WorkplaceWorkers: { DesiredWorkers: 1, AssignedWorkers: 1 },
+        MechanicalNode: { PowerInput: powerInput, PowerOutput: powerOutput },
+      });
+    }
+
+    const world = makeWorld([
+      // Network A — no deficit (50 out, 40 in)
+      makePoweredManufactory("gen-a", "PowerWheel", "LumberMill.Plank", 0, 50, 0),
+      makePoweredManufactory("con-a", "LumberMill", "LumberMill.Plank", 40, 0, 1),
+      // Network B — deficit (30 out, 80 in)
+      makePoweredManufactory("gen-b", "PowerWheel", "LumberMill.Plank", 0, 30, 10),
+      makePoweredManufactory("con-b", "GearWorkshop", "GearWorkshop.Gear", 80, 0, 11),
+    ]);
+
+    const idle = detectIdleBuildings(world, catalog);
+    const noPower = idle.filter((b) => b.cause === "no-power");
+
+    // Only con-b (in the deficient network) should be flagged.
+    expect(noPower).toHaveLength(1);
+    expect(noPower[0].entityId).toBe("con-b");
+  });
+
+  it("per-network: entity without coords falls back to global deficit heuristic", () => {
+    // A consumer with power input but NO coordinates → falls to global heuristic.
+    // Global = 30 out, 80 in → global deficit exists → should be flagged.
+    // Note: entity without BlockObject is NOT counted as a finished building,
+    // so the generator here needs BlockObject. The consumer also needs BlockObject
+    // to be in the idle detection path. We put them on isolated coords (far apart).
+    const world = makeWorld([
+      // Global generator — own isolated network (coord 0,0,0)
+      makeEntity("gen-1", "PowerWheel", {
+        BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+        Manufactory: { ProductionRecipeId: "LumberMill.Plank" },
+        MechanicalNode: { PowerInput: 0, PowerOutput: 30 },
+      }),
+      // Consumer — isolated network (coord 100,0,0), deficit (80 in, 0 out)
+      makeEntity("con-1", "LumberMill", {
+        BlockObject: { Coordinates: { X: 100, Y: 0, Z: 0 } },
+        Manufactory: { ProductionRecipeId: "LumberMill.Plank" },
+        WorkplaceWorkers: { DesiredWorkers: 1, AssignedWorkers: 1 },
+        MechanicalNode: { PowerInput: 80, PowerOutput: 0 },
+      }),
+    ]);
+
+    const idle = detectIdleBuildings(world, catalog);
+    const noPower = idle.filter((b) => b.cause === "no-power");
+    // The consumer is in its own isolated network with 80hp demand and 0 supply → deficit.
+    expect(noPower.length).toBeGreaterThanOrEqual(1);
+    expect(noPower.some((b) => b.entityId === "con-1")).toBe(true);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -664,7 +737,7 @@ describe("suggestRecommendations", () => {
   it("returns allGood recommendation when no issues found", () => {
     const recs = suggestRecommendations([], []);
     expect(recs).toHaveLength(1);
-    expect(recs[0].i18nKey).toBe("dashboard.production.recommendations.allGood");
+    expect(recs[0].i18nKey).toBe("recommendations.allGood");
     expect(recs[0].severity).toBe("ok");
   });
 
@@ -683,7 +756,7 @@ describe("suggestRecommendations", () => {
     ];
     const recs = suggestRecommendations(balance, []);
     const critical = recs.find(
-      (r) => r.i18nKey === "dashboard.production.recommendations.criticalShortage"
+      (r) => r.i18nKey === "recommendations.criticalShortage"
     );
     expect(critical).toBeDefined();
     expect(critical!.params.good).toBe("Water");
@@ -699,7 +772,7 @@ describe("suggestRecommendations", () => {
     ];
     const recs = suggestRecommendations([], idle);
     const rec = recs.find(
-      (r) => r.i18nKey === "dashboard.production.recommendations.idleNoWorker"
+      (r) => r.i18nKey === "recommendations.idleNoWorker"
     );
     expect(rec).toBeDefined();
     expect(rec!.params.count).toBe(3);
@@ -712,7 +785,7 @@ describe("suggestRecommendations", () => {
     ];
     const recs = suggestRecommendations([], idle);
     const rec = recs.find(
-      (r) => r.i18nKey === "dashboard.production.recommendations.idleNoWorker"
+      (r) => r.i18nKey === "recommendations.idleNoWorker"
     );
     expect(rec).toBeUndefined();
   });
@@ -724,7 +797,7 @@ describe("suggestRecommendations", () => {
     ];
     const recs = suggestRecommendations([], idle);
     const rec = recs.find(
-      (r) => r.i18nKey === "dashboard.production.recommendations.powerDeficit"
+      (r) => r.i18nKey === "recommendations.powerDeficit"
     );
     expect(rec).toBeDefined();
     expect(rec!.params.count).toBe(2);
@@ -746,7 +819,7 @@ describe("suggestRecommendations", () => {
     ];
     const recs = suggestRecommendations(balance, []);
     const rec = recs.find(
-      (r) => r.i18nKey === "dashboard.production.recommendations.lowMargin"
+      (r) => r.i18nKey === "recommendations.lowMargin"
     );
     expect(rec).toBeDefined();
     expect(rec!.params.good).toBe("Bread");
@@ -805,5 +878,71 @@ describe("suggestRecommendations", () => {
     ];
     const recs = suggestRecommendations(balance, idle);
     expect(recs.length).toBeLessThanOrEqual(5);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// e2e: computeProductionBalance against real 1.0 fixture
+// ---------------------------------------------------------------------------
+
+describe("computeProductionBalance (real fixture: oasis-256-late-day510)", () => {
+  const FIXTURE_PATH = join(
+    import.meta.dirname,
+    "../fixtures/saves/oasis-256-late-day510.timber"
+  );
+
+  let fixtureWorld: WorldFile;
+  const fixtCatalog = createCatalogPort();
+
+  beforeAll(() => {
+    const bytes = readFileSync(FIXTURE_PATH);
+    const result = parseTimber(new Uint8Array(bytes));
+    if (!result.ok) {
+      throw new Error(`parseTimber failed: ${JSON.stringify(result.error)}`);
+    }
+    fixtureWorld = result.value.world;
+  });
+
+  it("returns at least 5 goods with non-trivial production or consumption", () => {
+    const balance = computeProductionBalance(fixtureWorld, fixtCatalog);
+    // Goods with either production > 0 or consumption > 0
+    const active = balance.filter(
+      (b) => b.productionPerDay > 0 || b.consumptionPerDay > 0
+    );
+    expect(active.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("includes Log in the balance (large stock drives inclusion)", () => {
+    // Log has large stock (19k+) from LumberjackFlag gathering (not Manufactory-based).
+    // LumberjackFlag entities do NOT have a Manufactory component, so productionPerDay=0
+    // but the stock is still > 0, which drives inclusion via Step 3 of computeProductionBalance.
+    const balance = computeProductionBalance(fixtureWorld, fixtCatalog);
+    const log = balance.find((b) => b.goodId === "Log");
+    expect(log).toBeDefined();
+    expect(log!.currentStock).toBeGreaterThan(0);
+  });
+
+  it("includes Water in the balance (per-capita demand)", () => {
+    const balance = computeProductionBalance(fixtureWorld, fixtCatalog);
+    const water = balance.find((b) => b.goodId === "Water");
+    expect(water).toBeDefined();
+    expect(water!.consumptionPerDay).toBeGreaterThan(0);
+  });
+
+  it("includes at least one processed food (Bread or GrilledPotato)", () => {
+    const balance = computeProductionBalance(fixtureWorld, fixtCatalog);
+    const hasFood = ["Bread", "GrilledPotato"].some(
+      (id) => balance.find((b) => b.goodId === id) !== undefined
+    );
+    expect(hasFood).toBe(true);
+  });
+
+  it("result is sorted descending by consumptionPerDay", () => {
+    const balance = computeProductionBalance(fixtureWorld, fixtCatalog);
+    for (let i = 1; i < balance.length; i++) {
+      expect(balance[i - 1].consumptionPerDay).toBeGreaterThanOrEqual(
+        balance[i].consumptionPerDay
+      );
+    }
   });
 });

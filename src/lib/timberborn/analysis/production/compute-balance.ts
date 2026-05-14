@@ -11,7 +11,14 @@
 //   5. Sort descending by consumptionPerDay (A3: UI picks TOP 4 easily).
 
 import type { WorldFile, Entity } from "../../types";
-import { getPopulation, getAllStocks, getManufactory, getWorkers, isPaused } from "../../world";
+import {
+  getPopulation,
+  getAllStocks,
+  getManufactory,
+  getWorkers,
+  isPaused,
+  buildWorkerIndex,
+} from "../../world";
 import type { CatalogPort } from "./ports";
 import type { ProductionBalance, ProductionBalanceBuilding, Severity } from "./types";
 import {
@@ -51,7 +58,9 @@ function getOrCreate(map: Map<string, GoodAccumulator>, goodId: string): GoodAcc
  *   rate = (amount / cycleHours) * workingHoursPerDay * workerRatio * (paused ? 0 : 1)
  *
  * When cycleHours is null (e.g. Fermenter, TappersShack), we cannot compute a rate.
- * Returns 0 in that case (conservative: do not over-count unknown rates).
+ * Returns null in that case — callers must skip accumulator entry creation so that
+ * goods from cycleHours=null recipes do not appear as zero-activity rows in the UI.
+ * (Fix for A-NEW-6: previously returned 0, which caused phantom entries.)
  * TODO: once fixtures are available, check if cycleHours null buildings have a fallback field.
  */
 function effectiveRatePerDay(
@@ -59,8 +68,8 @@ function effectiveRatePerDay(
   cycleHours: number | null,
   workerRatio: number,
   paused: boolean
-): number {
-  if (cycleHours === null || cycleHours <= 0) return 0;
+): number | null {
+  if (cycleHours === null || cycleHours <= 0) return null;
   if (paused) return 0;
   return (amount / cycleHours) * DEFAULT_BEAVER_WORK_HOURS * workerRatio;
 }
@@ -91,22 +100,49 @@ export function computeProductionBalance(
 
   // --- Step 1: Building production / input consumption ---
   const entities = world.Entities;
+
+  // Build worker index once before the loop — O(n) scan for all Worker components.
+  // Passed to getWorkers() so assigned counts reflect cross-referenced 1.0 data.
+  const workerIndex = buildWorkerIndex(world);
+
   if (Array.isArray(entities)) {
     for (const rawEntity of entities) {
       const entity = rawEntity as Entity;
 
       const mfg = getManufactory(entity);
-      if (mfg === null || mfg.recipeId === null) continue;
+      const components = entity.Components as Record<string, unknown>;
+      const hasWorkplace = "Workplace" in components;
 
-      const recipe = catalog.getRecipe(mfg.recipeId);
+      // Some 1.0 buildings produce goods via Workplace alone (no Manufactory
+      // component): LumberjackFlag (Log), GathererFlag (Berries), TappersShack
+      // (PineResin). They have an implicit recipe in the catalog. Treat them
+      // as recipe-bearing buildings when their template resolves to a single
+      // recipe via the empty-saveRecipeId fallback in resolveRecipeForBuilding.
+      if (mfg === null && !hasWorkplace) continue;
+
+      // Use resolveRecipeForBuilding to handle 1.0 short recipe IDs like "GrilledPotato"
+      // from buildings like "Grill.Folktails". A null recipeId is passed through as ""
+      // so the resolver can apply the single-recipe-implicit fallback (WaterPump,
+      // GearWorkshop, LumberMill, LumberjackFlag, etc. don't store CurrentRecipe in
+      // 1.0 saves; the building template alone disambiguates the recipe).
+      const saveRecipeId = mfg?.recipeId ?? "";
+      const recipe = catalog.resolveRecipeForBuilding
+        ? catalog.resolveRecipeForBuilding(entity.Template, saveRecipeId)
+        : catalog.getRecipe(saveRecipeId);
       if (recipe === null) {
         // TODO: log warning — unknown recipe in save. Skipping silently.
         continue;
       }
 
+      // Exclude under-construction buildings. Workplace-only buildings always
+      // have BlockObject; the bare ConstructionSite component flags active
+      // construction (Inventory:ConstructionSite is leftover material and must
+      // not count — see world/buildings.ts).
+      if ("ConstructionSite" in components) continue;
+
       // Worker ratio
       let workerRatio: number;
-      const workers = getWorkers(entity);
+      const workers = getWorkers(entity, workerIndex);
       if (workers === null) {
         // reason: missing component — count building as fully staffed
         workerRatio = 1;
@@ -119,7 +155,10 @@ export function computeProductionBalance(
 
       const paused = isPaused(entity);
 
-      // Outputs: accumulate as production
+      // Outputs: accumulate as production.
+      // Skip entirely when cycleHours is null: we cannot compute a valid rate, and
+      // creating an accumulator entry with rate=0 would produce phantom rows in the UI
+      // (A-NEW-6). When catalog fills in cycleHours for these recipes, entries reappear.
       for (const output of recipe.outputs) {
         const rate = effectiveRatePerDay(
           output.amount,
@@ -127,18 +166,20 @@ export function computeProductionBalance(
           workerRatio,
           paused
         );
+        if (rate === null) continue; // cycleHours=null — skip, no entry created
         const acc = getOrCreate(accumulator, output.goodId);
         acc.production += rate;
         if (rate > 0) {
           acc.buildings.push({
             entityId: entity.Id,
-            templateName: entity.TemplateName,
+            templateName: entity.Template,
             contributionPerDay: rate,
           });
         }
       }
 
-      // Inputs: accumulate as consumption (material consumed per day)
+      // Inputs: accumulate as consumption (material consumed per day).
+      // Same null guard: skip when cycleHours is null (A-NEW-6).
       for (const input of recipe.inputs) {
         const rate = effectiveRatePerDay(
           input.amount,
@@ -146,6 +187,7 @@ export function computeProductionBalance(
           workerRatio,
           paused
         );
+        if (rate === null) continue; // cycleHours=null — skip, no entry created
         if (rate > 0) {
           const acc = getOrCreate(accumulator, input.goodId);
           acc.consumption += rate;

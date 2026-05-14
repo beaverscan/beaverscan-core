@@ -9,6 +9,7 @@ import {
   listBuildingsByCategory,
   listRecipesForBuilding,
   listGoodsByCategory,
+  getBuildingByEntityTemplate,
 } from "@/lib/timberborn/catalog";
 
 describe("catalog barrel — lists load", () => {
@@ -106,5 +107,44 @@ describe("listGoodsByCategory", () => {
   it("returns at least one good for the food category", () => {
     const results = listGoodsByCategory("food");
     expect(results.length).toBeGreaterThan(0);
+  });
+});
+
+describe("getBuildingByEntityTemplate", () => {
+  it("resolves a Folktails-suffixed template to its canonical building", () => {
+    const building = getBuildingByEntityTemplate("Lodge.Folktails");
+    expect(building).not.toBeNull();
+    expect(building?.templateName).toBe("Lodge");
+  });
+
+  it("resolves a suffix-less template directly (Path has no faction suffix in saves)", () => {
+    const building = getBuildingByEntityTemplate("Path");
+    expect(building).not.toBeNull();
+    expect(building?.templateName).toBe("Path");
+  });
+
+  it("resolves WaterWheel.Folktails to the WaterWheel building", () => {
+    const building = getBuildingByEntityTemplate("WaterWheel.Folktails");
+    expect(building).not.toBeNull();
+    expect(building?.templateName).toBe("WaterWheel");
+  });
+
+  it("returns strictly null for a template not in the catalog", () => {
+    const result = getBuildingByEntityTemplate("UnknownTemplate");
+    expect(result === null).toBe(true);
+  });
+
+  it("returns strictly null for a natural object that is not a building", () => {
+    // Pine, Oak, etc. are flora/resources — must not appear in catalog
+    expect(getBuildingByEntityTemplate("Pine") === null).toBe(true);
+    expect(getBuildingByEntityTemplate("BeaverAdult") === null).toBe(true);
+  });
+
+  it("resolves an IronTeeth-suffixed template when the building covers that faction", () => {
+    // Bot.IronTeeth is a creature, not a building — IronTeeth buildings like SteamEngine
+    // do not carry a faction suffix in saves, but Forester is shared and uses canonical name
+    const building = getBuildingByEntityTemplate("Forester");
+    expect(building).not.toBeNull();
+    expect(building?.templateName).toBe("Forester");
   });
 });

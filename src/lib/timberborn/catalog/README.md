@@ -2,6 +2,30 @@
 
 Template catalog for buildings, goods, and recipes. Covers both factions (Folktails and Iron Teeth).
 
+## Canonical IDs vs. save TemplateNames (Timberborn 1.0)
+
+Timberborn 1.0 appends a faction suffix to most building `TemplateName` values in the save file
+(e.g. `Lodge.Folktails`, `WaterWheel.Folktails`). A few templates have no suffix at all in the
+save (e.g. `Path`, `TerrainBlock`).
+
+The catalog stores **canonical short IDs without the faction suffix** (e.g. `Lodge`, `WaterWheel`,
+`Path`). This keeps the catalog faction-agnostic when a building is shared and avoids duplicating
+entries.
+
+To resolve a raw save `TemplateName` to a catalog `Building`, use:
+
+```ts
+import { getBuildingByEntityTemplate } from "@/lib/timberborn/catalog";
+
+getBuildingByEntityTemplate("Lodge.Folktails");  // → Building { templateName: "Lodge", … }
+getBuildingByEntityTemplate("Path");             // → Building { templateName: "Path", … }
+getBuildingByEntityTemplate("UnknownMod");       // → null
+```
+
+Do **not** call `getBuilding("Lodge.Folktails")` directly when processing save entities — it will
+return `null` because the map key is `"Lodge"`, not `"Lodge.Folktails"`.
+The `getBuilding` helper is for internal lookups where you already hold a canonical ID.
+
 ## Source
 
 All data in this catalog was hand-curated from timberborn.wiki.gg and the Mechanistry modding wiki.
@@ -69,9 +93,16 @@ At that point, run `/add-translation` for each new key and `/sync-translations` 
 
 The following items are NOT resolved and must NOT be closed in v0:
 
-1. **TemplateName exact casing** — Every building template name is a hypothesis based on wiki text
-   and Mechanistry blueprint path conventions. Must be verified against a real 1.0 `.timber` fixture
-   before v1. Example: "Industrial Lumber Mill" → `IndustrialLumberMill` is assumed, not confirmed.
+> **A-NEW-6 (fixed domain-side):** Recipes with `cycleHours: null` (e.g. `Fermenter`,
+> `TappersShack`, `IndustrialLumberMill`) do NOT generate production balance rows in the
+> domain output. The entry is suppressed at source in `compute-balance.ts` to avoid
+> phantom zero-activity rows in the UI. When catalog v1 fills in the real `cycleHours`
+> for these buildings, their entries will reappear automatically without any UI change.
+
+1. **TemplateName exact casing** — Most building template names have been confirmed against real
+   Timberborn 1.0 `.timber` save fixtures. Known fix applied: `EfficientFarmhouse` → `EfficientFarmHouse`
+   (Timberborn 1.0 uses capital H, confirmed in save). Unconfirmed names are noted per building.
+   Example still unconfirmed: `IndustrialLumberMill` (IronTeeth faction, no fixture available).
 
 2. **Good.id exact casing** — Same caveat. The wiki text is inconsistent on singular vs. plural
    (e.g. "Potato" vs "Potatoes", "Mushroom" vs "Mushrooms"). The in-save id is what matters.

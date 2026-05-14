@@ -27,7 +27,7 @@
     "scienceCost": 250
   },
   {
-    "templateName": "EfficientFarmhouse",
+    "templateName": "EfficientFarmHouse",
     "category": "food",
     "factions": ["Folktails"],
     "workers": 3,
@@ -460,6 +460,285 @@
     "templateName": "BotPartFactory",
     "category": "industry",
     "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "Path",
+    "category": "other",
+    "factions": ["Folktails", "IronTeeth"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": 0
+  },
+  {
+    "templateName": "Stairs",
+    "category": "other",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "Platform",
+    "category": "other",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "DoublePlatform",
+    "category": "other",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "TriplePlatform",
+    "category": "other",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "ImpermeableFloor",
+    "category": "other",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "ContaminationBarrier",
+    "category": "water",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "Levee",
+    "category": "water",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "Overhang6x1",
+    "category": "other",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "TerrainBlock",
+    "category": "other",
+    "factions": ["Folktails", "IronTeeth"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "PowerShaft",
+    "category": "power",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "VerticalPowerShaft",
+    "category": "power",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "LargeWindTurbine",
+    "category": "power",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "LargePile",
+    "category": "logistics",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "MediumWarehouse",
+    "category": "logistics",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "GathererFlag",
+    "category": "food",
+    "factions": ["Folktails"],
+    "workers": 1,
+    "powerHp": 0,
+    "buildCost": null,
+    "scienceCost": 0
+  },
+  {
+    "templateName": "Inventor",
+    "category": "science",
+    "factions": ["Folktails"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "TeethGrindstone",
+    "category": "industry",
+    "factions": ["Folktails"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "ExplosivesFactory",
+    "category": "industry",
+    "factions": ["Folktails", "IronTeeth"],
+    "workers": 1,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "Refinery",
+    "category": "industry",
+    "factions": ["Folktails", "IronTeeth"],
+    "workers": 1,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "Library",
+    "category": "science",
+    "factions": ["Folktails", "IronTeeth"],
+    "workers": 1,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "PunchCardFactory",
+    "category": "science",
+    "factions": ["IronTeeth"],
+    "workers": 1,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "FireworkFactory",
+    "category": "other",
+    "factions": ["Folktails", "IronTeeth"],
+    "workers": 1,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "BotAssemblyLine",
+    "category": "industry",
+    "factions": ["Folktails", "IronTeeth"],
+    "workers": 1,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "PaperMill",
+    "category": "industry",
+    "factions": ["Folktails"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "Centrifuge",
+    "category": "industry",
+    "factions": ["Folktails"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "BadwaterPump",
+    "category": "water",
+    "factions": ["IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "Observatory",
+    "category": "science",
+    "factions": ["Folktails", "IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "DirtExcavator",
+    "category": "industry",
+    "factions": ["Folktails", "IronTeeth"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "Herbalist",
+    "category": "industry",
+    "factions": ["Folktails"],
+    "workers": null,
+    "powerHp": null,
+    "buildCost": null,
+    "scienceCost": null
+  },
+  {
+    "templateName": "PrintingPress",
+    "category": "science",
+    "factions": ["Folktails"],
     "workers": null,
     "powerHp": null,
     "buildCost": null,
