@@ -14,6 +14,18 @@
  * layer changes. For maps ≤64×64 this is imperceptible. For 256×256 (65k tiles)
  * it sits around 40-80ms in a 2024 laptop — acceptable for semana 3-4; a canvas
  * fallback is the plan for semana 11.
+ *
+ * Accessibility (a11y):
+ *   - The SVG wrapper carries role="img" + aria-label — acts as a single AT node.
+ *   - All D3-generated children (tiles, dots, pop-heat rects) live inside a <g>
+ *     element rendered by React with aria-hidden="true". This collapses the AT tree
+ *     from ~49k nodes (one per SVG element) down to 1 node (the role=img container)
+ *     plus the sr-only summary table below.
+ *   - The sr-only table provides an accessible text summary for all three layers:
+ *       elevation — map dimensions and elevation range.
+ *       buildings — building count by category.
+ *       population — dwelling count and total sleepers.
+ *     Screen readers can navigate the table without being flooded by tile nodes.
  */
 
 import React, { useRef, useEffect, useMemo, useCallback, useState } from "react";
@@ -197,6 +209,10 @@ export function MapCanvas({
   const tEmpty = useTranslations("emptyState");
 
   const svgRef = useRef<SVGSVGElement>(null);
+  // The <g> inside the SVG where D3 draws. Marked aria-hidden="true" so the
+  // thousands of tile/dot elements are invisible to assistive technology.
+  const drawGroupRef = useRef<SVGGElement>(null);
+
   const [buildingTooltip, setBuildingTooltip] = useState<{
     x: number;
     y: number;
@@ -235,9 +251,46 @@ export function MapCanvas({
       ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
       : true;
 
-  // Stable draw callback passed to useEffect
+  // ---------------------------------------------------------------------------
+  // SR-only table data — computed unconditionally (hooks rule: no early return yet).
+  // These memos are inert when the layer doesn't match, returning empty collections.
+  // ---------------------------------------------------------------------------
+
+  // Building category counts (for buildings layer summary).
+  // Uses Record instead of Map to avoid a name collision with d3.Map in the
+  // SSR test environment where vi.mock("d3") is hoisted.
+  const buildingCategoryCounts = useMemo((): Array<[BuildingCategory | null, number]> => {
+    if (layer !== "buildings") return [];
+    const counts: Partial<Record<string, number>> & { null?: number } = {};
+    for (const bp of buildingPoints) {
+      const key = bp.category ?? "__null__";
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return Object.entries(counts).map(([k, v]) => [
+      k === "__null__" ? null : (k as BuildingCategory),
+      v as number,
+    ]);
+  }, [layer, buildingPoints]);
+
+  // Dwelling summary (for population layer summary)
+  const dwellingSummary = useMemo(() => {
+    if (layer !== "population") return { count: 0, totalSleepers: 0 };
+    let totalSleepers = 0;
+    for (const dp of dwellingPoints) totalSleepers += dp.sleepers;
+    return { count: dwellingPoints.length, totalSleepers };
+  }, [layer, dwellingPoints]);
+
+  // Stable draw callback passed to useEffect.
+  // NOTE: D3 selections now target the <g aria-hidden="true"> group (drawGroupRef)
+  // instead of the SVG root. This keeps all generated SVG elements out of the AT
+  // tree — the SVG root carries role="img" + aria-label, so ATs see exactly 1 node.
   const draw = useCallback(() => {
-    if (svgRef.current === null || mapSize === null || heights === null) return;
+    if (
+      svgRef.current === null ||
+      drawGroupRef.current === null ||
+      mapSize === null ||
+      heights === null
+    ) return;
 
     const t0 = performance.now();
 
@@ -259,13 +312,14 @@ export function MapCanvas({
       .domain([0, 1])
       .interpolator(d3.interpolateRgb(colorLow, colorHigh));
 
-    const svg = d3.select(svgRef.current);
-
-    // Resize SVG canvas
-    svg
+    // Resize SVG canvas (on the SVG root, not the group).
+    d3.select(svgRef.current)
       .attr("width", svgWidth)
       .attr("height", svgHeight)
       .attr("viewBox", `0 0 ${svgWidth} ${svgHeight}`);
+
+    // All D3 drawing happens inside the aria-hidden <g> group.
+    const g = d3.select(drawGroupRef.current);
 
     // ---------------------------------------------------------------------------
     // Elevation tiles
@@ -277,7 +331,7 @@ export function MapCanvas({
       norm: (h - minH) / heightRange,
     }));
 
-    const tiles = svg
+    const tiles = g
       .selectAll<SVGRectElement, (typeof tileData)[number]>("rect.tile")
       .data(tileData, (d) => `${d.tx}-${d.ty}`);
 
@@ -328,7 +382,7 @@ export function MapCanvas({
     // ---------------------------------------------------------------------------
     type BuildingPoint = (typeof buildingPoints)[number];
 
-    const dots = svg
+    const dots = g
       .selectAll<SVGCircleElement, BuildingPoint>(
         "circle.building"
       )
@@ -391,7 +445,7 @@ export function MapCanvas({
     // Use accent color (colony green) for the population heatmap
     const popColor = cssVar("--color-accent", "#3F7D3F");
 
-    const popRects = svg
+    const popRects = g
       .selectAll<SVGRectElement, PopHeatTile>("rect.pop-heat")
       .data(layer === "population" ? popData : [], (d) => `${d.tx}:${d.ty}`);
 
@@ -430,7 +484,8 @@ export function MapCanvas({
   // Kept separate from draw() so setState calls don't violate react-hooks/set-state-in-effect.
   useEffect(() => {
     const svg = svgRef.current;
-    if (svg === null || !isPointerFine || layer !== "buildings") {
+    const drawGroup = drawGroupRef.current;
+    if (svg === null || drawGroup === null || !isPointerFine || layer !== "buildings") {
       setBuildingTooltip(null);
       return;
     }
@@ -438,7 +493,7 @@ export function MapCanvas({
     type BuildingPoint = (typeof buildingPoints)[number];
 
     const selection = d3
-      .select(svg)
+      .select(drawGroup)
       .selectAll<SVGCircleElement, BuildingPoint>("circle.building");
 
     selection
@@ -475,6 +530,7 @@ export function MapCanvas({
 
   // ---------------------------------------------------------------------------
   // Guard: missing terrain data
+  // Early return is AFTER all hooks above (hooks rule satisfied).
   // ---------------------------------------------------------------------------
   if (heights === null || mapSize === null) {
     return (
@@ -498,36 +554,83 @@ export function MapCanvas({
       : t("ariaLabelBuildings", { x: mapSize.x, y: mapSize.y }));
 
   // ---------------------------------------------------------------------------
-  // Screen-reader table (sr-only, buildings layer only)
-  // Only rendered when there are buildings to list.
+  // SR-only accessible table — rendered for all layers.
+  //
+  // Elevation: map dimensions + elevation range.
+  // Buildings: building count by category.
+  // Population: dwelling count + total sleepers.
+  //
+  // The table is sr-only (CSS class) and sits outside the SVG so it is always
+  // accessible regardless of layer. The SVG carries role="img" + aria-label;
+  // the internal <g> is aria-hidden so AT sees: [role=img] + [table.sr-only] only.
   // ---------------------------------------------------------------------------
-  const srTable =
-    layer === "buildings" && buildingPoints.length > 0 ? (
-      <table
-        className="sr-only"
-        aria-hidden={false}
-      >
-        <caption>{t("tableCaption")}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t("tableColBuilding")}</th>
-            <th scope="col">{t("tableColCategory")}</th>
-            <th scope="col">{t("tableColPosition")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {buildingPoints.map((bp) => (
-            <tr key={bp.entityId}>
-              <td>{bp.templateName}</td>
-              <td>{t(categoryToTranslationKey(bp.category))}</td>
-              <td>
-                {bp.x}, {bp.y}
-              </td>
+
+  // Elevation range for the sr-only table (computed from heights after null guard).
+  const elevMinH = d3.min(heights) ?? 0;
+  const elevMaxH = d3.max(heights) ?? 1;
+
+  const srTable = (
+    <table className="sr-only">
+      <caption>{ariaLabel}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{t("srColMetric")}</th>
+          <th scope="col">{t("srColValue")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {/* Always show map dimensions */}
+        <tr>
+          <td>{t("srRowMapSize")}</td>
+          <td>{mapSize.x} × {mapSize.y}</td>
+        </tr>
+
+        {/* Elevation layer: show elevation range */}
+        {layer === "elevation" && (
+          <>
+            <tr>
+              <td>{t("srRowElevMin")}</td>
+              <td>{elevMinH}</td>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    ) : null;
+            <tr>
+              <td>{t("srRowElevMax")}</td>
+              <td>{elevMaxH}</td>
+            </tr>
+          </>
+        )}
+
+        {/* Buildings layer: total count + per-category breakdown */}
+        {layer === "buildings" && (
+          <>
+            <tr>
+              <td>{t("srRowBuildingTotal")}</td>
+              <td>{buildingPoints.length}</td>
+            </tr>
+            {buildingCategoryCounts.map(([cat, count]) => (
+              <tr key={cat ?? "unknown"}>
+                <td>{t(categoryToTranslationKey(cat))}</td>
+                <td>{count}</td>
+              </tr>
+            ))}
+          </>
+        )}
+
+        {/* Population layer: dwelling count + total sleepers */}
+        {layer === "population" && (
+          <>
+            <tr>
+              <td>{t("srRowDwellings")}</td>
+              <td>{dwellingSummary.count}</td>
+            </tr>
+            <tr>
+              <td>{t("srRowSleepers")}</td>
+              <td>{dwellingSummary.totalSleepers}</td>
+            </tr>
+          </>
+        )}
+      </tbody>
+    </table>
+  );
 
   return (
     <div
@@ -540,12 +643,28 @@ export function MapCanvas({
         position: "relative",
       }}
     >
+      {/*
+       * SVG root: role="img" + aria-label.
+       * ATs see this as a single image node with a descriptive label.
+       * The inner <g> has aria-hidden="true" so the thousands of rect/circle
+       * elements generated by D3 do NOT appear in the accessibility tree.
+       * This reduces the AT node count from ~49k to 1 (plus the sr-only table).
+       */}
       <svg
         ref={svgRef}
         role="img"
         aria-label={ariaLabel}
         style={{ display: "block" }}
-      />
+      >
+        {/*
+         * aria-hidden="true" on this group hides all D3-generated children from AT.
+         * D3 selections in draw() and the tooltip effect now target this <g>
+         * (via drawGroupRef) instead of the SVG root directly.
+         */}
+        <g ref={drawGroupRef} aria-hidden="true" />
+      </svg>
+
+      {/* SR-only accessible summary — always rendered (all layers). */}
       {srTable}
 
       {/* Building tooltip — pointer:fine only, buildings layer */}

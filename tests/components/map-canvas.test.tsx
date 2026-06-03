@@ -94,7 +94,7 @@ import { buildFakeWorldJsonText } from "../../scripts/build-fake-timber";
 import type { WorldFile } from "@/lib/timberborn/types";
 
 // ---------------------------------------------------------------------------
-// i18n messages for mapCanvas namespace.
+// i18n messages for mapCanvas namespace — includes new sr-only keys.
 // ---------------------------------------------------------------------------
 
 const messages = {
@@ -116,6 +116,15 @@ const messages = {
     categoryScience: "Science",
     categoryOther: "Other",
     categoryUnknown: "Unknown",
+    // New sr-only keys
+    srColMetric: "Metric",
+    srColValue: "Value",
+    srRowMapSize: "Map size (tiles)",
+    srRowElevMin: "Min elevation",
+    srRowElevMax: "Max elevation",
+    srRowBuildingTotal: "Total buildings",
+    srRowDwellings: "Dwellings",
+    srRowSleepers: "Total sleepers",
   },
   emptyState: {
     noSaveTitle: "No save loaded yet",
@@ -282,8 +291,82 @@ describe("MapCanvas — SR-only summary table", () => {
 
       renderMap(world, "buildings");
 
-      // The sr-only table caption should be present for screen readers.
-      expect(screen.getByText("Buildings on map")).toBeInTheDocument();
+      // The sr-only table now uses ariaLabel as caption and has a row for total buildings.
+      // We verify the "Total buildings" row is present (buildings layer sr summary).
+      expect(screen.getByText("Total buildings")).toBeInTheDocument();
+    }
+  );
+
+  it.skipIf(!isVitest)(
+    "sr-only table shows map size row for elevation layer",
+    () => {
+      const world = buildWorld({ mapSize: { X: 8, Y: 8 } });
+      renderMap(world, "elevation");
+      expect(screen.getByText("Map size (tiles)")).toBeInTheDocument();
+      expect(screen.getByText("Min elevation")).toBeInTheDocument();
+      expect(screen.getByText("Max elevation")).toBeInTheDocument();
+    }
+  );
+
+  it.skipIf(!isVitest)(
+    "sr-only table shows dwelling rows for population layer",
+    () => {
+      const world = buildWorld({ mapSize: { X: 4, Y: 4 } });
+      renderMap(world, "population");
+      expect(screen.getByText("Dwellings")).toBeInTheDocument();
+      expect(screen.getByText("Total sleepers")).toBeInTheDocument();
+    }
+  );
+});
+
+describe("MapCanvas — accessibility: aria-hidden on internal SVG elements", () => {
+  it.skipIf(!isVitest)(
+    "SVG root has role=img and the internal draw group has aria-hidden=true",
+    () => {
+      const world = buildWorld({
+        mapSize: { X: 4, Y: 4 },
+        buildings: [
+          { templateName: "Lumberjack", coordinates: { X: 0, Y: 0, Z: 0 } },
+        ],
+      });
+
+      const { container } = renderMap(world, "buildings");
+
+      // The SVG root is the accessible element — role=img with descriptive aria-label.
+      const svg = screen.getByRole("img");
+      expect(svg.tagName.toLowerCase()).toBe("svg");
+      expect(svg).toHaveAttribute("aria-label", expect.stringContaining("buildings"));
+
+      // The inner <g> must carry aria-hidden="true" so D3-generated children (tiles,
+      // dots, pop-heat rects) are invisible to assistive technology.
+      // This collapses the AT tree from ~49k nodes to 1 (role=img) + the sr-only table.
+      const drawGroup = container.querySelector("svg > g");
+      expect(drawGroup).not.toBeNull();
+      expect(drawGroup).toHaveAttribute("aria-hidden", "true");
+    }
+  );
+
+  it.skipIf(!isVitest)(
+    "aria-hidden <g> is present for elevation layer",
+    () => {
+      const world = buildWorld({ mapSize: { X: 4, Y: 4 } });
+      const { container } = renderMap(world, "elevation");
+
+      const drawGroup = container.querySelector("svg > g");
+      expect(drawGroup).not.toBeNull();
+      expect(drawGroup).toHaveAttribute("aria-hidden", "true");
+    }
+  );
+
+  it.skipIf(!isVitest)(
+    "aria-hidden <g> is present for population layer",
+    () => {
+      const world = buildWorld({ mapSize: { X: 4, Y: 4 } });
+      const { container } = renderMap(world, "population");
+
+      const drawGroup = container.querySelector("svg > g");
+      expect(drawGroup).not.toBeNull();
+      expect(drawGroup).toHaveAttribute("aria-hidden", "true");
     }
   );
 });

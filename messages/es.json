@@ -292,7 +292,15 @@
     "categoryLogistics": "__TODO_ES__: Logistics",
     "categoryScience": "__TODO_ES__: Science",
     "categoryOther": "__TODO_ES__: Other",
-    "categoryUnknown": "__TODO_ES__: Unknown"
+    "categoryUnknown": "__TODO_ES__: Unknown",
+    "srColMetric": "Métrica",
+    "srColValue": "Valor",
+    "srRowMapSize": "Tamaño del mapa (tiles)",
+    "srRowElevMin": "Elevación mínima",
+    "srRowElevMax": "Elevación máxima",
+    "srRowBuildingTotal": "Total de edificios",
+    "srRowDwellings": "Viviendas",
+    "srRowSleepers": "Total de durmientes"
   },
   "sidebar": {
     "overview": "Resumen",

@@ -185,6 +185,14 @@ const messages = {
     categoryScience: "Science",
     categoryOther: "Other",
     categoryUnknown: "Unknown",
+    srColMetric: "Metric",
+    srColValue: "Value",
+    srRowMapSize: "Map size (tiles)",
+    srRowElevMin: "Min elevation",
+    srRowElevMax: "Max elevation",
+    srRowBuildingTotal: "Total buildings",
+    srRowDwellings: "Dwellings",
+    srRowSleepers: "Total sleepers",
   },
 };
 
