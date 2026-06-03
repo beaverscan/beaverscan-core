@@ -14,13 +14,15 @@
 //   may transitively pull recharts.
 // - d3: mocked to prevent SVG DOM crashes in jsdom — MapCanvas is rendered inside
 //   DashboardOverview.
+// - @/components/share/ShareDialog: mocked with a thin stub so we can assert open/close
+//   behaviour without pulling in the full dialog (fflate, fetch, etc.) in this test.
 // - window.matchMedia: polyfilled for MapCanvas and power analysis pointer detection.
 // - DashboardOverview receives locale="en" as a prop — it is a pure client component
 //   with no server-only imports.
 
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NextIntlClientProvider } from "next-intl";
 
@@ -38,6 +40,15 @@ vi.mock("@/i18n/navigation", () => ({
   Link: ({ children, href }: { children: React.ReactNode; href: string }) =>
     React.createElement("a", { href }, children),
   useRouter: () => ({ push: vi.fn() }),
+}));
+
+// Thin stub for ShareDialog: renders a sentinel div when open=true so tests can
+// assert dialog visibility without pulling in fflate, fetch, and the full dialog tree.
+vi.mock("@/components/share/ShareDialog", () => ({
+  ShareDialog: ({ open }: { open: boolean }) =>
+    open
+      ? React.createElement("div", { role: "dialog", "aria-label": "Share your colony" }, "Share your colony")
+      : null,
 }));
 
 vi.mock("recharts", () => {
@@ -127,6 +138,7 @@ const messages = {
       balanceTitle: "Production balance",
       mapTitle: "Map overview",
       loadAnother: "Load another save",
+      shareButton: "Share",
       noProductionData: "No production data available yet.",
       crisisBanner: {
         title: "Crisis detected",
@@ -326,6 +338,52 @@ describe("DashboardOverview — banners", () => {
       // What we assert: no unhandled exception (render completes) and the overview
       // metric section is present.
       expect(screen.getByText("Production balance")).toBeInTheDocument();
+    }
+  );
+
+  it.skipIf(!isVitest)(
+    "renders the Share button when a world is loaded",
+    () => {
+      const jsonText = buildFakeWorldJsonText({
+        population: { adults: 20, children: 5, bots: 0 },
+        dayNumber: 30,
+        buildings: [],
+      });
+      const parseResult = buildFakeParseResult(jsonText);
+      useWorldStore.getState().setReady(parseResult, "healthy.timber");
+
+      renderOverview();
+
+      // The Share button must be visible when a world is loaded.
+      const shareButton = screen.getByRole("button", { name: /Share/i });
+      expect(shareButton).toBeInTheDocument();
+    }
+  );
+
+  it.skipIf(!isVitest)(
+    "opens the ShareDialog when the Share button is clicked",
+    () => {
+      const jsonText = buildFakeWorldJsonText({
+        population: { adults: 20, children: 5, bots: 0 },
+        dayNumber: 30,
+        buildings: [],
+      });
+      const parseResult = buildFakeParseResult(jsonText);
+      useWorldStore.getState().setReady(parseResult, "healthy.timber");
+
+      renderOverview();
+
+      // Dialog must not be present before clicking Share.
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+      // Click the Share button.
+      const shareButton = screen.getByRole("button", { name: /Share/i });
+      fireEvent.click(shareButton);
+
+      // After clicking, the stub ShareDialog renders a sentinel with role="dialog".
+      const dialog = screen.getByRole("dialog");
+      expect(dialog).toBeInTheDocument();
+      expect(dialog).toHaveTextContent("Share your colony");
     }
   );
 });

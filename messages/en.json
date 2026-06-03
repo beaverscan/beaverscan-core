@@ -52,6 +52,7 @@
       "balanceTitle": "Production balance",
       "mapTitle": "Map overview",
       "loadAnother": "Load another save",
+      "shareButton": "Share",
       "noProductionData": "No production data available yet.",
       "crisisBanner": {
         "title": "Crisis detected",

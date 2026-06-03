@@ -52,6 +52,7 @@
       "balanceTitle": "Balance de producción",
       "mapTitle": "Vista del mapa",
       "loadAnother": "Cargar otro guardado",
+      "shareButton": "Compartir",
       "noProductionData": "__TODO_ES__: No production data available yet.",
       "crisisBanner": {
         "title": "Crisis detectada",

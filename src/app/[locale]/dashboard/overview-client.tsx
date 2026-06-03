@@ -12,9 +12,9 @@
  * stays in this client component.
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Users, CalendarDays, Building2, FolderOpen, AlertTriangle, Skull } from "lucide-react";
+import { Users, CalendarDays, Building2, FolderOpen, AlertTriangle, Skull, Share2 } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { Link } from "@/i18n/navigation";
 import { useWorldStatus, useWorldResult, useWorldActions } from "@/hooks/use-world";
@@ -24,6 +24,7 @@ import { EmptyState } from "@/components/ui-beaverscan/empty-state";
 import { VersionBanner } from "@/components/ui-beaverscan/version-banner";
 import { MapCanvas } from "@/components/ui-beaverscan/map-canvas";
 import { Button } from "@/components/ui/button";
+import { ShareDialog } from "@/components/share/ShareDialog";
 import {
   getPopulation,
   getColonyDay,
@@ -36,6 +37,7 @@ import {
 } from "@/lib/timberborn/analysis/production";
 import { computePowerSummary } from "@/lib/timberborn/analysis/power";
 import { detectCrisis, buildPostmortem } from "@/lib/timberborn/analysis/postmortem";
+import { buildDroughtSummary } from "@/lib/timberborn/analysis/drought/summary";
 import type { Locale } from "@/i18n/routing";
 import type { CrisisSignal } from "@/lib/timberborn/analysis/postmortem";
 
@@ -61,14 +63,17 @@ export function DashboardOverview({
   // so no post-filter is needed here. All entries in balance have meaningful data.
   const world = result?.world ?? null;
 
+  const [shareOpen, setShareOpen] = useState(false);
+
   const analysisData = useMemo(() => {
     if (world === null) return null;
     const catalog = createCatalogPort();
     const balance = computeProductionBalance(world, catalog);
     const power = computePowerSummary(world);
+    const drought = buildDroughtSummary(world);
     const crisis = detectCrisis(world, balance);
     const postmortem = buildPostmortem(world, balance, power);
-    return { balance, crisis, postmortem };
+    return { balance, power, drought, crisis, postmortem };
   }, [world]);
 
   const top4Balance = analysisData?.balance.slice(0, 4) ?? [];
@@ -127,6 +132,20 @@ export function DashboardOverview({
     reset();
     router.push("/");
   }
+
+  // Production entry passed to ShareDialog: first good by consumption desc (same sort as balance).
+  // MVP: SharePayloadV1 stores a single ProductionBalance record. The dialog's production prop
+  // mirrors that type. When no goods are tracked, we supply a zero-value sentinel.
+  const shareProduction = analysisData?.balance[0] ?? {
+    goodId: "",
+    productionPerDay: 0,
+    consumptionPerDay: 0,
+    netPerDay: 0,
+    currentStock: 0,
+    daysUntilEmpty: null,
+    contributingBuildings: [],
+    severity: "ok" as const,
+  };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "32px" }}>
@@ -232,10 +251,34 @@ export function DashboardOverview({
           {settlementName}
         </h1>
 
-        <Button variant="outline" size="sm" onClick={handleLoadAnother}>
-          {t("loadAnother")}
-        </Button>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShareOpen(true)}
+            aria-label={t("shareButton")}
+          >
+            <Share2 size={14} strokeWidth={1.5} aria-hidden />
+            {t("shareButton")}
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleLoadAnother}>
+            {t("loadAnother")}
+          </Button>
+        </div>
       </div>
+
+      {/* ShareDialog — mounted once, opened by the Share button above */}
+      {analysisData !== null && (
+        <ShareDialog
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          world={safeWorld}
+          production={shareProduction}
+          drought={analysisData.drought}
+          power={analysisData.power}
+          postmortem={analysisData.postmortem.isDead ? analysisData.postmortem : null}
+        />
+      )}
 
       {/* MetricCard grid — 3 desktop / 2 tablet / 1 mobile */}
       <div
