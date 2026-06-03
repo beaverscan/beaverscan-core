@@ -110,13 +110,37 @@
       "subtitle": "Mechanical power network analysis across your colony.",
       "emptyTitle": "No power networks found",
       "emptyBody": "Build a Water Wheel, Windmill, or Power Wheel to create power networks.",
-      "metrics": {
-        "totalOutput": "Total output",
-        "totalInput": "Total input",
-        "deficit": "Deficit",
-        "capacityUsed": "Capacity used"
+      "emptyCta": "Load another save",
+      "balance": {
+        "heading": "Power balance",
+        "supply": "Supply",
+        "needs": "Needs",
+        "capacityUsed": "{pct}% used",
+        "headroomLabel": "Headroom",
+        "headroomHp": "{hp} hp",
+        "statusHealthy": "Healthy",
+        "statusDeficit": "Deficit",
+        "supplyUnit": "hp",
+        "needsUnit": "hp"
+      },
+      "drought": {
+        "heading": "Drought resilience",
+        "variableDropLabel": "Variable (water/wind) {hp} hp drops to 0",
+        "constantSupplyLabel": "Constant supply",
+        "headroomLabel": "Headroom under drought",
+        "networksAtRisk": "{count, plural, one {# network} other {# networks}} at risk",
+        "statusOk": "Safe",
+        "statusTight": "Tight",
+        "statusDeficit": "Deficit under drought",
+        "barNormal": "Normal",
+        "barDrought": "Drought"
       },
       "networksHeading": "Networks",
+      "networksSummary": "{total, plural, one {# network} other {# networks}}",
+      "bucketsDeficit": "In deficit ({count})",
+      "bucketsDroughtRisk": "At risk in drought ({count})",
+      "bucketsHealthy": "Healthy ({count})",
+      "bucketsShowMore": "Show {count} more",
       "network": {
         "label": "Network {index}",
         "nodesCount": "{count, plural, one {# node} other {# nodes}}"
@@ -128,15 +152,23 @@
           "consumer": "Consumer"
         }
       },
-      "droughtImpact": {
-        "title": "Drought impact",
-        "body": "Under a long drought, {variableCount, plural, one {# variable generator drops} other {# variable generators drop}} to 0 — net deficit of {deficitUnderDrought} hp across {networksAffected, plural, one {# network} other {# networks}}."
+      "srTable": {
+        "caption": "All power networks",
+        "colNetwork": "Network",
+        "colNodes": "Nodes",
+        "colOutput": "Output (hp)",
+        "colInput": "Input (hp)",
+        "colDeficit": "Deficit"
       },
       "networkGraph": {
         "ariaSummary": "Power network graph"
       },
       "chipOk": "OK",
-      "chipCritical": "Deficit"
+      "chipCritical": "Deficit",
+      "columnBuilding": "Building",
+      "columnType": "Type",
+      "columnOutput": "Output (hp)",
+      "columnInput": "Input (hp)"
     },
     "postmortem": {
       "title": "Postmortem",

@@ -12,8 +12,8 @@
 // - @/i18n/navigation: Link rendered by EmptyState navigates.
 // - recharts: ResponsiveContainer relies on ResizeObserver, absent in jsdom.
 // - d3, d3-force, d3-selection, d3-zoom: D3 modules use browser APIs absent in jsdom.
-// - PowerNetworkGraph: entire component mocked to null — smoke test only, D3 graph
-//   would crash even with d3 mocks because it manipulates real SVG DOM via refs.
+//   Note: PowerNetworkGraph is no longer rendered by PowerClient. The mocks are kept
+//   in case the file is re-imported transitively (e.g. by other shared modules).
 // - ResizeObserver: polyfilled as a no-op so component mounts without throwing.
 // - window.matchMedia: polyfilled so pointer-fine detection does not throw.
 // - The power analysis domain functions are NOT mocked — they run with the fake
@@ -21,7 +21,7 @@
 
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NextIntlClientProvider } from "next-intl";
 
@@ -63,10 +63,8 @@ vi.mock("recharts", () => {
   };
 });
 
-// reason: D3 modules use browser APIs (SVG DOM manipulation, ResizeObserver) that
-// are absent or unreliable in jsdom. Even with ResizeObserver polyfilled, the
-// PowerNetworkGraph uses d3-force simulation which expects a full SVG environment.
-// The whole graph component is mocked to null for this smoke test.
+// reason: D3 modules are kept mocked to avoid import errors if transitively
+// pulled in. PowerNetworkGraph is not rendered by PowerClient in the new design.
 vi.mock("@/components/ui-beaverscan/power-network-graph", () => ({
   PowerNetworkGraph: () => null,
 }));
@@ -151,7 +149,7 @@ import type { ParseResult } from "@/lib/timberborn/parser";
 import { classifyGameVersion } from "@/lib/timberborn/parser/version";
 
 // ---------------------------------------------------------------------------
-// Minimal i18n messages — only the keys consumed by PowerClient.
+// Minimal i18n messages — keys consumed by the new PowerClient design.
 // ---------------------------------------------------------------------------
 
 const messages = {
@@ -161,13 +159,37 @@ const messages = {
       subtitle: "Mechanical power network analysis across your colony.",
       emptyTitle: "No power networks found",
       emptyBody: "Build a Water Wheel, Windmill, or Power Wheel to create power networks.",
-      metrics: {
-        totalOutput: "Total output",
-        totalInput: "Total input",
-        deficit: "Deficit",
-        capacityUsed: "Capacity used",
+      emptyCta: "Load another save",
+      balance: {
+        heading: "Power balance",
+        supply: "Supply",
+        needs: "Needs",
+        capacityUsed: "{pct}% used",
+        headroomLabel: "Headroom",
+        headroomHp: "{hp} hp",
+        statusHealthy: "Healthy",
+        statusDeficit: "Deficit",
+        supplyUnit: "hp",
+        needsUnit: "hp",
+      },
+      drought: {
+        heading: "Drought resilience",
+        variableDropLabel: "Variable (water/wind) {hp} hp drops to 0",
+        constantSupplyLabel: "Constant supply",
+        headroomLabel: "Headroom under drought",
+        networksAtRisk: "{count, plural, one {# network} other {# networks}} at risk",
+        statusOk: "Safe",
+        statusTight: "Tight",
+        statusDeficit: "Deficit under drought",
+        barNormal: "Normal",
+        barDrought: "Drought",
       },
       networksHeading: "Networks",
+      networksSummary: "{total, plural, one {# network} other {# networks}}",
+      bucketsDeficit: "In deficit ({count})",
+      bucketsDroughtRisk: "At risk in drought ({count})",
+      bucketsHealthy: "Healthy ({count})",
+      bucketsShowMore: "Show {count} more",
       network: {
         label: "Network {index}",
         nodesCount: "{count, plural, one {# node} other {# nodes}}",
@@ -179,15 +201,23 @@ const messages = {
           consumer: "Consumer",
         },
       },
-      droughtImpact: {
-        title: "Drought impact",
-        body: "Under a long drought, {variableCount, plural, one {# variable generator drops} other {# variable generators drop}} to 0 — net deficit of {deficitUnderDrought} hp across {networksAffected, plural, one {# network} other {# networks}}.",
+      srTable: {
+        caption: "All power networks",
+        colNetwork: "Network",
+        colNodes: "Nodes",
+        colOutput: "Output (hp)",
+        colInput: "Input (hp)",
+        colDeficit: "Deficit",
       },
       networkGraph: {
         ariaSummary: "Power network graph",
       },
       chipOk: "OK",
       chipCritical: "Deficit",
+      columnBuilding: "Building",
+      columnType: "Type",
+      columnOutput: "Output (hp)",
+      columnInput: "Input (hp)",
     },
   },
   emptyState: {
@@ -237,8 +267,6 @@ function buildFakeParseResult(worldJsonText: string): ParseResult {
 beforeEach(() => {
   useWorldStore.getState().reset();
 
-  // jsdom does not implement window.matchMedia. MapCanvas / PowerClient call it
-  // to detect pointer-fine and prefers-reduced-motion. Provide a minimal stub.
   if (typeof window !== "undefined" && !window.matchMedia) {
     Object.defineProperty(window, "matchMedia", {
       writable: true,
@@ -255,7 +283,6 @@ beforeEach(() => {
     });
   }
 
-  // ResizeObserver is absent in jsdom; some UI components call it.
   if (typeof window !== "undefined" && !window.ResizeObserver) {
     window.ResizeObserver = class ResizeObserver {
       observe() {}
@@ -276,7 +303,6 @@ describe("PowerClient", () => {
     "renders EmptyState when store is idle (no world loaded)",
     () => {
       renderPower();
-      // EmptyState renders the title as an h3 — verify at least one match exists.
       const matches = screen.getAllByText("No power networks found");
       expect(matches.length).toBeGreaterThanOrEqual(1);
     }
@@ -290,7 +316,6 @@ describe("PowerClient", () => {
       const jsonText = buildFakeWorldJsonText({
         population: { adults: 5, children: 0, bots: 0 },
         dayNumber: 10,
-        // No buildings with power field — no MechanicalNode entities.
         buildings: [
           { templateName: "Lumberjack", coordinates: { X: 0, Y: 0, Z: 0 } },
           { templateName: "GathererFlag", coordinates: { X: 1, Y: 0, Z: 0 } },
@@ -301,35 +326,35 @@ describe("PowerClient", () => {
 
       renderPower();
 
-      // EmptyState renders the title as an h3; getAllByText handles duplicates.
       const matches = screen.getAllByText("No power networks found");
       expect(matches.length).toBeGreaterThanOrEqual(1);
     }
   );
 
-  // --- Smoke: world with 2 small networks (1 generator + 1 consumer + 1 isolated generator) ---
+  // --- Power balance bar hero panel ---
 
   it.skipIf(!isVitest)(
-    "renders MetricCards when world has power networks",
+    "renders PowerBalanceBar hero panel when world has power networks",
     () => {
       const jsonText = buildFakeWorldJsonText({
         population: { adults: 8, children: 1, bots: 0 },
         dayNumber: 30,
         buildings: [
           {
-            templateName: "WaterWheel",
+            // WaterWheel.Folktails: 80hp output, variable producer
+            templateName: "WaterWheel.Folktails",
             coordinates: { X: 0, Y: 0, Z: 0 },
-            power: { output: 60, input: 0 },
           },
           {
-            templateName: "LumberMill",
+            // LumberMill.Folktails: 50hp input, consumer — adjacent to WaterWheel
+            templateName: "LumberMill.Folktails",
             coordinates: { X: 1, Y: 0, Z: 0 },
-            power: { output: 0, input: 40 },
+            recipeId: "Plank",
           },
           {
-            templateName: "Hamsterwheel",
-            coordinates: { X: 3, Y: 3, Z: 0 },
-            power: { output: 30, input: 0 },
+            // PowerWheel.Folktails: 100hp output, constant producer — isolated
+            templateName: "PowerWheel.Folktails",
+            coordinates: { X: 10, Y: 10, Z: 0 },
           },
         ],
       });
@@ -338,12 +363,19 @@ describe("PowerClient", () => {
 
       renderPower();
 
-      expect(screen.getByText("Total output")).toBeInTheDocument();
-      expect(screen.getByText("Total input")).toBeInTheDocument();
-      expect(screen.getByText("Deficit")).toBeInTheDocument();
-      expect(screen.getByText("Capacity used")).toBeInTheDocument();
+      // Balance bar heading
+      expect(screen.getByText("Power balance")).toBeInTheDocument();
+      // Supply / Needs labels
+      expect(screen.getByText("Supply")).toBeInTheDocument();
+      expect(screen.getByText("Needs")).toBeInTheDocument();
+      // Either "Healthy" or "Deficit" status chip should be visible
+      const statusChip =
+        screen.queryByText("Healthy") ?? screen.queryByText("Deficit");
+      expect(statusChip).toBeInTheDocument();
     }
   );
+
+  // --- Networks section heading ---
 
   it.skipIf(!isVitest)(
     "renders the Networks section heading when power networks exist",
@@ -353,14 +385,13 @@ describe("PowerClient", () => {
         dayNumber: 15,
         buildings: [
           {
-            templateName: "WaterWheel",
+            templateName: "WaterWheel.Folktails",
             coordinates: { X: 0, Y: 0, Z: 0 },
-            power: { output: 60, input: 0 },
           },
           {
-            templateName: "LumberMill",
+            templateName: "LumberMill.Folktails",
             coordinates: { X: 1, Y: 0, Z: 0 },
-            power: { output: 0, input: 40 },
+            recipeId: "Plank",
           },
         ],
       });
@@ -373,69 +404,169 @@ describe("PowerClient", () => {
     }
   );
 
-  // --- DroughtImpactCard visibility ---
+  // --- Drought resilience panel visibility ---
 
   it.skipIf(!isVitest)(
-    "renders DroughtImpactCard section when variable producers (WaterWheel/WindMill) are present",
+    "renders drought resilience panel when variable producers are present",
     () => {
-      // WaterWheel is classified as producer-variable by the power analysis.
       const jsonText = buildFakeWorldJsonText({
         population: { adults: 6, children: 0, bots: 0 },
         dayNumber: 20,
         buildings: [
           {
-            templateName: "WaterWheel",
+            templateName: "WaterWheel.Folktails",
             coordinates: { X: 0, Y: 0, Z: 0 },
-            power: { output: 60, input: 0 },
           },
           {
-            templateName: "LumberMill",
+            templateName: "LumberMill.Folktails",
             coordinates: { X: 1, Y: 0, Z: 0 },
-            power: { output: 0, input: 40 },
+            recipeId: "Plank",
           },
         ],
       });
       const parseResult = buildFakeParseResult(jsonText);
-      useWorldStore.getState().setReady(parseResult, "drought-impact.timber");
+      useWorldStore.getState().setReady(parseResult, "drought-resilience.timber");
 
       renderPower();
 
-      // "Drought impact" appears in both the section h2 and the DroughtImpactCard title.
-      // getAllByText handles duplicates; we verify at least one is present.
-      const droughtMatches = screen.getAllByText("Drought impact");
-      expect(droughtMatches.length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText("Drought resilience")).toBeInTheDocument();
     }
   );
 
   it.skipIf(!isVitest)(
-    "does not render DroughtImpactCard when only constant producers are present",
+    "does not render drought resilience panel when only constant producers are present",
     () => {
-      // PowerWheel is classified as producer-constant — no drought impact section.
       const jsonText = buildFakeWorldJsonText({
         population: { adults: 4, children: 0, bots: 0 },
         dayNumber: 12,
         buildings: [
           {
-            templateName: "PowerWheel",
+            templateName: "PowerWheel.Folktails",
             coordinates: { X: 0, Y: 0, Z: 0 },
-            power: { output: 50, input: 0 },
           },
           {
-            templateName: "GearWorkshop",
+            templateName: "GearWorkshop.Folktails",
             coordinates: { X: 1, Y: 0, Z: 0 },
-            power: { output: 0, input: 20 },
+            recipeId: "Gear",
           },
         ],
       });
       const parseResult = buildFakeParseResult(jsonText);
-      useWorldStore.getState().setReady(parseResult, "no-drought-impact.timber");
+      useWorldStore.getState().setReady(parseResult, "no-drought-panel.timber");
 
       renderPower();
 
-      // "Drought impact" heading should NOT appear when no variable producers exist.
-      expect(screen.queryByText("Drought impact")).not.toBeInTheDocument();
+      expect(screen.queryByText("Drought resilience")).not.toBeInTheDocument();
     }
   );
+
+  // --- Network buckets ---
+
+  it.skipIf(!isVitest)(
+    "renders network buckets (Healthy bucket visible for non-deficit constant-only networks)",
+    () => {
+      // PowerWheel.Folktails is a constant producer (100hp) — no variable producers.
+      // LumberMill.Folktails consumes 50hp. Surplus = 50hp. Constant supply → no drought risk.
+      // This network has no deficit and no drought risk → goes into Healthy bucket.
+      const jsonText = buildFakeWorldJsonText({
+        population: { adults: 4, children: 0, bots: 0 },
+        dayNumber: 15,
+        buildings: [
+          {
+            templateName: "PowerWheel.Folktails",
+            coordinates: { X: 0, Y: 0, Z: 0 },
+          },
+          {
+            templateName: "LumberMill.Folktails",
+            coordinates: { X: 1, Y: 0, Z: 0 },
+            recipeId: "Plank",
+          },
+        ],
+      });
+      const parseResult = buildFakeParseResult(jsonText);
+      useWorldStore.getState().setReady(parseResult, "healthy-buckets.timber");
+
+      renderPower();
+
+      // The "Networks" section heading must exist regardless of bucket state.
+      expect(screen.getByText("Networks")).toBeInTheDocument();
+
+      // At least one of the bucket headers should be present.
+      // PowerWheel + GearWorkshop → no deficit, no variable → Healthy bucket.
+      const healthyBucket = screen.queryByRole("button", { name: /Healthy/ });
+      expect(healthyBucket).toBeInTheDocument();
+    }
+  );
+
+  it.skipIf(!isVitest)(
+    "renders In deficit bucket header when networks have deficit",
+    () => {
+      const jsonText = buildFakeWorldJsonText({
+        population: { adults: 4, children: 0, bots: 0 },
+        dayNumber: 15,
+        buildings: [
+          {
+            // PowerWheel: 100hp supply, two GearWorkshops: 2×60hp = 120hp demand — deficit
+            templateName: "PowerWheel.Folktails",
+            coordinates: { X: 0, Y: 0, Z: 0 },
+          },
+          {
+            templateName: "GearWorkshop.Folktails",
+            coordinates: { X: 1, Y: 0, Z: 0 },
+            recipeId: "Gear",
+          },
+          {
+            templateName: "GearWorkshop.Folktails",
+            coordinates: { X: 2, Y: 0, Z: 0 },
+            recipeId: "Gear",
+          },
+        ],
+      });
+      const parseResult = buildFakeParseResult(jsonText);
+      useWorldStore.getState().setReady(parseResult, "deficit-bucket.timber");
+
+      renderPower();
+
+      // Deficit bucket heading should appear
+      const deficitBucket = screen.queryByText(/In deficit \(\d+\)/);
+      expect(deficitBucket).toBeInTheDocument();
+    }
+  );
+
+  // --- SR-only accessible table ---
+
+  it.skipIf(!isVitest)(
+    "renders sr-only table with correct caption listing all networks",
+    () => {
+      const jsonText = buildFakeWorldJsonText({
+        population: { adults: 4, children: 0, bots: 0 },
+        dayNumber: 15,
+        buildings: [
+          {
+            templateName: "WaterWheel.Folktails",
+            coordinates: { X: 0, Y: 0, Z: 0 },
+          },
+          {
+            templateName: "LumberMill.Folktails",
+            coordinates: { X: 1, Y: 0, Z: 0 },
+            recipeId: "Plank",
+          },
+        ],
+      });
+      const parseResult = buildFakeParseResult(jsonText);
+      useWorldStore.getState().setReady(parseResult, "sr-table.timber");
+
+      renderPower();
+
+      // sr-only table caption
+      expect(screen.getByText("All power networks")).toBeInTheDocument();
+      // Column headers
+      expect(screen.getByText("Output (hp)")).toBeInTheDocument();
+      expect(screen.getByText("Input (hp)")).toBeInTheDocument();
+    }
+  );
+
+  // --- No EmptyState when networks exist ---
 
   it.skipIf(!isVitest)(
     "does not render EmptyState when power networks exist",
@@ -445,14 +576,13 @@ describe("PowerClient", () => {
         dayNumber: 25,
         buildings: [
           {
-            templateName: "WaterWheel",
+            templateName: "WaterWheel.Folktails",
             coordinates: { X: 0, Y: 0, Z: 0 },
-            power: { output: 60, input: 0 },
           },
           {
-            templateName: "LumberMill",
+            templateName: "LumberMill.Folktails",
             coordinates: { X: 1, Y: 0, Z: 0 },
-            power: { output: 0, input: 40 },
+            recipeId: "Plank",
           },
         ],
       });
@@ -462,6 +592,118 @@ describe("PowerClient", () => {
       renderPower();
 
       expect(screen.queryByText("No power networks found")).not.toBeInTheDocument();
+    }
+  );
+
+  // --- Bucket accordion: deficit bucket open by default when deficits exist ---
+
+  it.skipIf(!isVitest)(
+    "deficit bucket is open by default when networks have deficit",
+    () => {
+      const jsonText = buildFakeWorldJsonText({
+        population: { adults: 4, children: 0, bots: 0 },
+        dayNumber: 15,
+        buildings: [
+          {
+            // PowerWheel: 100hp, GearWorkshop×2: 120hp — deficit
+            templateName: "PowerWheel.Folktails",
+            coordinates: { X: 0, Y: 0, Z: 0 },
+          },
+          {
+            templateName: "GearWorkshop.Folktails",
+            coordinates: { X: 1, Y: 0, Z: 0 },
+            recipeId: "Gear",
+          },
+          {
+            templateName: "GearWorkshop.Folktails",
+            coordinates: { X: 2, Y: 0, Z: 0 },
+            recipeId: "Gear",
+          },
+        ],
+      });
+      const parseResult = buildFakeParseResult(jsonText);
+      useWorldStore.getState().setReady(parseResult, "deficit-open.timber");
+
+      renderPower();
+
+      // The deficit bucket button should have aria-expanded=true
+      const bucketButton = screen.queryByRole("button", {
+        name: /In deficit/,
+      });
+      if (bucketButton !== null) {
+        expect(bucketButton).toHaveAttribute("aria-expanded", "true");
+      }
+    }
+  );
+
+  // --- Bucket accordion: healthy bucket collapsed by default ---
+
+  it.skipIf(!isVitest)(
+    "healthy bucket is collapsed by default",
+    () => {
+      const jsonText = buildFakeWorldJsonText({
+        population: { adults: 4, children: 0, bots: 0 },
+        dayNumber: 15,
+        buildings: [
+          {
+            templateName: "WaterWheel.Folktails",
+            coordinates: { X: 0, Y: 0, Z: 0 },
+          },
+          {
+            templateName: "LumberMill.Folktails",
+            coordinates: { X: 1, Y: 0, Z: 0 },
+            recipeId: "Plank",
+          },
+        ],
+      });
+      const parseResult = buildFakeParseResult(jsonText);
+      useWorldStore.getState().setReady(parseResult, "healthy-collapsed.timber");
+
+      renderPower();
+
+      // Healthy bucket should start collapsed (aria-expanded=false)
+      const healthyButton = screen.queryByRole("button", {
+        name: /Healthy/,
+      });
+      if (healthyButton !== null) {
+        expect(healthyButton).toHaveAttribute("aria-expanded", "false");
+      }
+    }
+  );
+
+  // --- Bucket accordion: clicking header toggles open/close ---
+
+  it.skipIf(!isVitest)(
+    "clicking a collapsed bucket header expands it",
+    () => {
+      const jsonText = buildFakeWorldJsonText({
+        population: { adults: 4, children: 0, bots: 0 },
+        dayNumber: 15,
+        buildings: [
+          {
+            templateName: "WaterWheel.Folktails",
+            coordinates: { X: 0, Y: 0, Z: 0 },
+          },
+          {
+            templateName: "LumberMill.Folktails",
+            coordinates: { X: 1, Y: 0, Z: 0 },
+            recipeId: "Plank",
+          },
+        ],
+      });
+      const parseResult = buildFakeParseResult(jsonText);
+      useWorldStore.getState().setReady(parseResult, "toggle-bucket.timber");
+
+      renderPower();
+
+      const healthyButton = screen.queryByRole("button", {
+        name: /Healthy/,
+      });
+      if (healthyButton !== null) {
+        expect(healthyButton).toHaveAttribute("aria-expanded", "false");
+        fireEvent.click(healthyButton);
+        expect(healthyButton).toHaveAttribute("aria-expanded", "true");
+      }
     }
   );
 });

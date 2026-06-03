@@ -110,13 +110,37 @@
       "subtitle": "Análisis de la red de energía mecánica de tu colonia.",
       "emptyTitle": "No se encontraron redes eléctricas",
       "emptyBody": "Construye una Rueda de Agua, Molino o Rueda de Potencia para crear redes eléctricas.",
-      "metrics": {
-        "totalOutput": "Producción total",
-        "totalInput": "Consumo total",
-        "deficit": "Déficit",
-        "capacityUsed": "Capacidad usada"
+      "emptyCta": "Cargar otro guardado",
+      "balance": {
+        "heading": "Balance de energía",
+        "supply": "Suministro",
+        "needs": "Necesidades",
+        "capacityUsed": "{pct}% usado",
+        "headroomLabel": "Margen",
+        "headroomHp": "{hp} hp",
+        "statusHealthy": "Saludable",
+        "statusDeficit": "Déficit",
+        "supplyUnit": "hp",
+        "needsUnit": "hp"
+      },
+      "drought": {
+        "heading": "Resiliencia a la sequía",
+        "variableDropLabel": "Variable (agua/viento) {hp} hp cae a 0",
+        "constantSupplyLabel": "Suministro constante",
+        "headroomLabel": "Margen bajo sequía",
+        "networksAtRisk": "{count, plural, one {# red} other {# redes}} en riesgo",
+        "statusOk": "Seguro",
+        "statusTight": "Ajustado",
+        "statusDeficit": "Déficit bajo sequía",
+        "barNormal": "Normal",
+        "barDrought": "Sequía"
       },
       "networksHeading": "Redes",
+      "networksSummary": "{total, plural, one {# red} other {# redes}}",
+      "bucketsDeficit": "En déficit ({count})",
+      "bucketsDroughtRisk": "En riesgo con sequía ({count})",
+      "bucketsHealthy": "Saludables ({count})",
+      "bucketsShowMore": "Mostrar {count} más",
       "network": {
         "label": "Red {index}",
         "nodesCount": "{count, plural, one {# nodo} other {# nodos}}"
@@ -128,15 +152,23 @@
           "consumer": "Consumidor"
         }
       },
-      "droughtImpact": {
-        "title": "Impacto de la sequía",
-        "body": "__TODO_ES__: Under a long drought, {variableCount, plural, one {# variable generator drops} other {# variable generators drop}} to 0 — net deficit of {deficitUnderDrought} hp across {networksAffected, plural, one {# network} other {# networks}}."
+      "srTable": {
+        "caption": "Todas las redes eléctricas",
+        "colNetwork": "Red",
+        "colNodes": "Nodos",
+        "colOutput": "Producción (hp)",
+        "colInput": "Consumo (hp)",
+        "colDeficit": "Déficit"
       },
       "networkGraph": {
         "ariaSummary": "Gráfico de red eléctrica"
       },
       "chipOk": "OK",
-      "chipCritical": "Déficit"
+      "chipCritical": "Déficit",
+      "columnBuilding": "Edificio",
+      "columnType": "Tipo",
+      "columnOutput": "Producción (hp)",
+      "columnInput": "Consumo (hp)"
     },
     "postmortem": {
       "title": "Postmortem",
