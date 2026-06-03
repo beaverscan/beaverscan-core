@@ -4,6 +4,12 @@
 // subscribe to the slice they need — avoids global re-renders when an
 // unrelated field changes (e.g. a status subscriber does not re-render
 // when fileName updates).
+//
+// 'rehydrating' is a transient status added for IndexedDB session restore:
+// it appears briefly between 'idle' and 'ready' when the dashboard is loaded
+// via a hard reload or deep-link and a session exists in IndexedDB. Components
+// that branch on status should treat 'rehydrating' similarly to 'parsing' —
+// i.e. show a loading skeleton rather than the empty state.
 
 import { useWorldStore, type WorldStatus } from "@/stores/world-store";
 import type { ParseResult, TimberError } from "@/lib/timberborn/parser";
@@ -44,3 +50,6 @@ export function useWorldActions(): {
   const reset = useWorldStore((s) => s.reset);
   return { setParsing, setReady, setError, reset };
 }
+
+// Re-export WorldStatus so consumers only need one import path.
+export type { WorldStatus };
