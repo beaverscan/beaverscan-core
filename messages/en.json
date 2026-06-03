@@ -244,6 +244,22 @@
       "timelineAxisStock": "Stock"
     }
   },
+  "legal": {
+    "privacy": {
+      "title": "Privacy Policy",
+      "description": "How BeaverScan collects, uses, and protects your data."
+    },
+    "legal": {
+      "title": "Legal Notice and Terms of Use",
+      "description": "Legal notice, operator information, and terms of use for BeaverScan."
+    },
+    "about": {
+      "title": "About BeaverScan",
+      "description": "BeaverScan is a free, browser-based analysis tool for Timberborn save files."
+    },
+    "lastUpdated": "Last updated: {date}",
+    "backToHome": "Back to home"
+  },
   "versionBanner": {
     "outdated": "This save uses an outdated game version. Some metrics may be missing.",
     "experimental": "This save uses a newer game version than supported. Some metrics may be inaccurate.",

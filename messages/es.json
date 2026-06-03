@@ -244,6 +244,22 @@
       "timelineAxisStock": "Stock"
     }
   },
+  "legal": {
+    "privacy": {
+      "title": "Política de Privacidad",
+      "description": "Cómo BeaverScan recopila, utiliza y protege tus datos."
+    },
+    "legal": {
+      "title": "Aviso Legal y Condiciones de Uso",
+      "description": "Aviso legal, información del operador y condiciones de uso de BeaverScan."
+    },
+    "about": {
+      "title": "Acerca de BeaverScan",
+      "description": "BeaverScan es una herramienta gratuita de análisis de partidas de Timberborn que funciona en el navegador."
+    },
+    "lastUpdated": "Última actualización: {date}",
+    "backToHome": "Volver al inicio"
+  },
   "versionBanner": {
     "outdated": "__TODO_ES__: This save uses an outdated game version. Some metrics may be missing.",
     "experimental": "__TODO_ES__: This save uses a newer game version than supported. Some metrics may be inaccurate.",
