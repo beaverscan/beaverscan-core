@@ -15,7 +15,6 @@ import { getHeights, getMapSize, getPopulation, getColonyDay, getFactionId } fro
 import { getFinishedBuildingPoints } from "../timberborn/world/buildings";
 
 import type { SharePayloadV1, BuildingKind, ShareBuildingPoint } from "./types";
-import { UnknownShareFieldError } from "./errors";
 
 // ---------------------------------------------------------------------------
 // Internal: BuildingCategory → BuildingKind bucket mapping
@@ -60,9 +59,8 @@ const CATEGORY_TO_KIND: Record<BuildingCategory, BuildingKind> = {
  * Rules:
  * - No entity id, no template name, no internal state.
  * - Only x, y, z + kind bucket.
- * - If the catalog does NOT recognize a template, throws UnknownShareFieldError
- *   to force a human to decide whether to add it to the catalog or discard it.
- *   This is the white-list policy from §B.4.
+ * - Templates the catalog does not recognize bucket into "other" (no throw), so a
+ *   single unknown decoration/mod/natural object never blocks sharing a whole colony.
  */
 function deriveBuildingPoints(world: WorldFile): ShareBuildingPoint[] {
   const rawPoints = getFinishedBuildingPoints(world);
@@ -71,13 +69,13 @@ function deriveBuildingPoints(world: WorldFile): ShareBuildingPoint[] {
   for (const point of rawPoints) {
     const building = getBuildingByEntityTemplate(point.templateName);
 
-    if (building === null) {
-      // Template not in catalog — could be mod content, natural objects that slipped through,
-      // or a future game version entity. Force human review rather than silently assigning "other".
-      throw new UnknownShareFieldError(point.templateName);
-    }
-
-    const kind = CATEGORY_TO_KIND[building.category];
+    // Templates absent from the catalog (mod content, natural objects like trees/ruins,
+    // or future game-version entities) bucket into "other" rather than throwing. The
+    // building points are a coarse x/y/z/kind map overlay with no PII; refusing to share
+    // an entire colony because one decoration is unknown is the wrong tradeoff. Catalog
+    // gaps are closed separately via the /update-template-catalog skill.
+    const kind: BuildingKind =
+      building === null ? "other" : CATEGORY_TO_KIND[building.category];
 
     result.push({ x: point.x, y: point.y, z: point.z, kind });
   }
@@ -99,7 +97,7 @@ function deriveBuildingPoints(world: WorldFile): ShareBuildingPoint[] {
  *
  * Field policy: WHITE-LIST. Only fields explicitly listed in `SharePayloadV1` are included.
  * If a new field in `WorldFile` should be shared, add it to `SharePayloadV1` first.
- * Unknown fields that are detected but not whitelisted cause `UnknownShareFieldError`.
+ * Building templates not in the catalog bucket into the coarse "other" map kind.
  *
  * PII strip rules (§B.4 semana-9-10.md):
  * - `settlementName` → omitted unless `options.includeSettlementName === true`.
@@ -109,8 +107,6 @@ function deriveBuildingPoints(world: WorldFile): ShareBuildingPoint[] {
  * @param input  The in-memory parsed world + analysis results.
  * @param options The user's share preferences from the ShareDialog.
  * @returns A fully typed, PII-stripped SharePayloadV1 ready for compression.
- *
- * @throws {UnknownShareFieldError} When a building template in the save is not in the catalog.
  *
  * @example
  * ```ts

@@ -6,7 +6,6 @@ import type { PowerSummary } from "../timberborn/analysis/power/types";
 import type { Postmortem } from "../timberborn/analysis/postmortem/types";
 import type { SharePayloadV1 } from "./types";
 import { derivePayloadForShare } from "./derive";
-import { UnknownShareFieldError } from "./errors";
 
 // ---------------------------------------------------------------------------
 // Helpers — minimal synthetic fixtures
@@ -288,8 +287,10 @@ describe("derivePayloadForShare", () => {
     expect(json).not.toContain("SomeData");
   });
 
-  // Test 8: unknown building template → throws UnknownShareFieldError
-  it("8. throws UnknownShareFieldError when a building template is not in the catalog", () => {
+  // Test 8: unknown building template → bucketed as "other", never throws.
+  // Real saves contain hundreds of templates outside the v0 catalog (mods, natural
+  // objects, ruins); refusing to share over one unknown decoration is the wrong tradeoff.
+  it("8. buckets unknown building templates as \"other\" without throwing", () => {
     const world = makeWorld({
       templates: [
         "Lodge.Folktails", // known
@@ -303,18 +304,25 @@ describe("derivePayloadForShare", () => {
       },
     });
 
-    expect(() =>
-      derivePayloadForShare(
-        {
-          world,
-          production: makeProduction(),
-          drought: makeDrought(),
-          power: makePower(),
-          postmortem: null,
-        },
-        defaultOptions
-      )
-    ).toThrowError(UnknownShareFieldError);
+    const payload = derivePayloadForShare(
+      {
+        world,
+        production: makeProduction(),
+        drought: makeDrought(),
+        power: makePower(),
+        postmortem: null,
+      },
+      defaultOptions
+    );
+
+    // The unknown template appears as an "other" point, not as an error.
+    const unknownPoint = payload.map.buildingPoints.find(
+      (bp) => bp.x === 3 && bp.y === 3 && bp.z === 2
+    );
+    expect(unknownPoint).toBeDefined();
+    expect(unknownPoint?.kind).toBe("other");
+    // And no template name leaks into the payload.
+    expect(JSON.stringify(payload)).not.toContain("UnknownModBuilding");
   });
 
   // Bonus: includeSettlementName=true but no SettlementNameService → settlementName absent
