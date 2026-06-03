@@ -195,7 +195,7 @@
     "category": "power",
     "factions": ["Folktails"],
     "workers": 1,
-    "powerHp": null,
+    "powerHp": 100,
     "buildCost": [{ "goodId": "Log", "amount": 20 }],
     "scienceCost": 0
   },
@@ -204,7 +204,7 @@
     "category": "power",
     "factions": ["Folktails"],
     "workers": 0,
-    "powerHp": null,
+    "powerHp": 80,
     "buildCost": [{ "goodId": "Log", "amount": 50 }],
     "scienceCost": 0
   },
@@ -213,12 +213,24 @@
     "category": "power",
     "factions": ["Folktails"],
     "workers": 0,
-    "powerHp": null,
+    "powerHp": 80,
     "buildCost": [
       { "goodId": "Log", "amount": 20 },
       { "goodId": "Plank", "amount": 20 }
     ],
     "scienceCost": 120
+  },
+  {
+    "templateName": "GeothermalEngine",
+    "category": "power",
+    "factions": ["Folktails"],
+    "workers": 0,
+    "powerHp": 600,
+    "buildCost": [
+      { "goodId": "Plank", "amount": 30 },
+      { "goodId": "Log", "amount": 50 }
+    ],
+    "scienceCost": 5000
   },
   {
     "templateName": "Rowhouse",
@@ -340,7 +352,7 @@
     "category": "power",
     "factions": ["IronTeeth"],
     "workers": 4,
-    "powerHp": null,
+    "powerHp": 400,
     "buildCost": [{ "goodId": "Log", "amount": 50 }],
     "scienceCost": 0
   },
@@ -349,7 +361,7 @@
     "category": "power",
     "factions": ["IronTeeth"],
     "workers": 0,
-    "powerHp": null,
+    "powerHp": 240,
     "buildCost": null,
     "scienceCost": null
   },
@@ -358,7 +370,7 @@
     "category": "power",
     "factions": ["IronTeeth"],
     "workers": null,
-    "powerHp": null,
+    "powerHp": 1000,
     "buildCost": [
       { "goodId": "Log", "amount": 20 },
       { "goodId": "Gear", "amount": 25 },
@@ -578,7 +590,7 @@
     "category": "power",
     "factions": ["Folktails"],
     "workers": 0,
-    "powerHp": null,
+    "powerHp": 200,
     "buildCost": null,
     "scienceCost": null
   },

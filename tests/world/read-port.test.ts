@@ -14,8 +14,11 @@ import { isPaused } from "@/lib/timberborn/world/paused";
 import { getWeatherCycle } from "@/lib/timberborn/world/weather";
 import {
   getPowerNodes,
+  getPowerShafts,
+  getBuildingFootprintTiles,
   computeGlobalPowerDeficit,
 } from "@/lib/timberborn/world/power";
+import type { Coords } from "@/lib/timberborn/world/coordinates";
 import type { Entity, WorldFile } from "@/lib/timberborn/types";
 
 // ---------------------------------------------------------------------------
@@ -454,47 +457,225 @@ describe("getWeatherCycle", () => {
 });
 
 // ---------------------------------------------------------------------------
-// getPowerNodes
+// getPowerNodes — 1.0 schema (template-based, no MechanicalNode component)
+//
+// In Timberborn 1.0, power is NOT stored in entity Components.
+// getPowerNodes reads finished buildings (BlockObject present, no ConstructionSite)
+// and derives HP values from template names via KNOWN_POWER_HP.
 // ---------------------------------------------------------------------------
 
 describe("getPowerNodes", () => {
-  it("returns [] when no entities have MechanicalNode", () => {
-    const world = makeWorld([makeEntity("pw1", "Lodge", {})]);
+  it("returns [] when no entities are power buildings", () => {
+    const world = makeWorld([makeEntity("pw1", "Lodge.Folktails", { BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } } })]);
     expect(getPowerNodes(world)).toHaveLength(0);
   });
 
-  it("collects entities with valid MechanicalNode", () => {
+  it("collects finished power building entities by template name (1.0 schema)", () => {
     const world = makeWorld([
-      makeEntity("pw2", "WaterWheel", {
-        MechanicalNode: { PowerInput: 0, PowerOutput: 120 },
+      // WaterWheel.Folktails = 80hp output, no ConstructionSite = finished
+      makeEntity("pw2", "WaterWheel.Folktails", {
+        BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+        "Inventory:ConstructionSite": { Storage: { Goods: [{ Good: "Log", Amount: 50 }] } },
       }),
-      makeEntity("pw3", "LumberMill", {
-        MechanicalNode: { PowerInput: 40, PowerOutput: 0 },
+      // LumberMill.Folktails = 50hp input, no ConstructionSite = finished
+      makeEntity("pw3", "LumberMill.Folktails", {
+        BlockObject: { Coordinates: { X: 1, Y: 0, Z: 0 } },
+        Workplace: { DesiredWorkers: 1 },
+        Manufactory: { CurrentRecipe: "Plank", ProductionProgress: 0.0 },
+        "Inventory:ConstructionSite": { Storage: { Goods: [] } },
       }),
     ]);
     const nodes = getPowerNodes(world);
     expect(nodes).toHaveLength(2);
-    expect(nodes[0].entityId).toBe("pw2");
-    expect(nodes[0].output).toBe(120);
-    expect(nodes[1].input).toBe(40);
+    const waterWheelNode = nodes.find((n) => n.entityId === "pw2");
+    const lumberMillNode = nodes.find((n) => n.entityId === "pw3");
+    expect(waterWheelNode).toBeDefined();
+    expect(waterWheelNode!.output).toBe(80); // WaterWheel = 80hp
+    expect(lumberMillNode).toBeDefined();
+    expect(lumberMillNode!.input).toBe(50);  // LumberMill = 50hp
   });
 
-  it("skips entities where PowerInput or PowerOutput is not a number", () => {
+  it("excludes under-construction power buildings (have ConstructionSite component)", () => {
     const world = makeWorld([
-      makeEntity("pw4", "BrokenNode", {
-        MechanicalNode: { PowerInput: "lots", PowerOutput: 0 },
+      // Under construction = has ConstructionSite component → excluded
+      makeEntity("pw-uc", "WaterWheel.Folktails", {
+        BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+        ConstructionSite: { BuildTimeProgressInHours: 0 },
+        "Inventory:ConstructionSite": { Storage: { Goods: [{ Good: "Log", Amount: 50 }] } },
+      }),
+      // Finished WaterWheel — included
+      makeEntity("pw-done", "WaterWheel.Folktails", {
+        BlockObject: { Coordinates: { X: 5, Y: 0, Z: 0 } },
+        "Inventory:ConstructionSite": { Storage: { Goods: [{ Good: "Log", Amount: 50 }] } },
       }),
     ]);
-    expect(getPowerNodes(world)).toHaveLength(0);
+    const nodes = getPowerNodes(world);
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0].entityId).toBe("pw-done");
+  });
+
+  it("excludes shafts (output=0, input=0) from returned nodes", () => {
+    const world = makeWorld([
+      makeEntity("shaft-1", "PowerShaft.Folktails", {
+        BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+        "Inventory:ConstructionSite": { Storage: { Goods: [] } },
+      }),
+      makeEntity("ww-1", "WaterWheel.Folktails", {
+        BlockObject: { Coordinates: { X: 1, Y: 0, Z: 0 } },
+        "Inventory:ConstructionSite": { Storage: { Goods: [] } },
+      }),
+    ]);
+    const nodes = getPowerNodes(world);
+    // Only WaterWheel is included; shaft is excluded (output=0, input=0)
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0].entityId).toBe("ww-1");
   });
 });
 
 // ---------------------------------------------------------------------------
-// computeGlobalPowerDeficit
+// getPowerShafts — returns ShaftTile records for finished shaft entities
+// ---------------------------------------------------------------------------
+
+describe("getPowerShafts", () => {
+  it("returns [] when no entities are shafts", () => {
+    const world = makeWorld([
+      makeEntity("e1", "Lodge.Folktails", {
+        BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+      }),
+    ]);
+    expect(getPowerShafts(world)).toHaveLength(0);
+  });
+
+  it("returns one ShaftTile per finished PowerShaft entity", () => {
+    const world = makeWorld([
+      makeEntity("sh-1", "PowerShaft.Folktails", {
+        BlockObject: { Coordinates: { X: 5, Y: 3, Z: 2 }, Orientation: "Cw90" },
+        "Inventory:ConstructionSite": { Storage: { Goods: [] } },
+      }),
+      makeEntity("sh-2", "VerticalPowerShaft.Folktails", {
+        BlockObject: { Coordinates: { X: 5, Y: 3, Z: 3 } },
+        "Inventory:ConstructionSite": { Storage: { Goods: [] } },
+      }),
+    ]);
+    const tiles = getPowerShafts(world);
+    expect(tiles).toHaveLength(2);
+    const ids = tiles.map((t) => t.entityId);
+    expect(ids).toContain("sh-1");
+    expect(ids).toContain("sh-2");
+  });
+
+  it("excludes under-construction shafts (have plain ConstructionSite component)", () => {
+    const world = makeWorld([
+      makeEntity("sh-uc", "PowerShaft.Folktails", {
+        BlockObject: { Coordinates: { X: 1, Y: 1, Z: 1 } },
+        ConstructionSite: { BuildTimeProgressInHours: 0 },
+        "Inventory:ConstructionSite": { Storage: { Goods: [] } },
+      }),
+      makeEntity("sh-done", "PowerShaft.Folktails", {
+        BlockObject: { Coordinates: { X: 2, Y: 1, Z: 1 } },
+        "Inventory:ConstructionSite": { Storage: { Goods: [] } },
+      }),
+    ]);
+    const tiles = getPowerShafts(world);
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0].entityId).toBe("sh-done");
+  });
+
+  it("returns correct coordinate values for each shaft tile", () => {
+    const world = makeWorld([
+      makeEntity("sh-coord", "PowerShaft.Folktails", {
+        BlockObject: { Coordinates: { X: 42, Y: 17, Z: 9 } },
+        "Inventory:ConstructionSite": { Storage: { Goods: [] } },
+      }),
+    ]);
+    const tiles = getPowerShafts(world);
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0].coords).toEqual({ X: 42, Y: 17, Z: 9 } satisfies Coords);
+  });
+
+  it("non-shaft power buildings are not included", () => {
+    const world = makeWorld([
+      makeEntity("ww", "WaterWheel.Folktails", {
+        BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+        "Inventory:ConstructionSite": { Storage: { Goods: [] } },
+      }),
+    ]);
+    expect(getPowerShafts(world)).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// getBuildingFootprintTiles — expands origin into implicit bounding-box footprint
+// ---------------------------------------------------------------------------
+
+describe("getBuildingFootprintTiles", () => {
+  const origin: Coords = { X: 10, Y: 10, Z: 5 };
+
+  it("WaterWheel includes origin at Z=5 AND axle tile at Z=6 (H=2)", () => {
+    const tiles = getBuildingFootprintTiles("WaterWheel.Folktails", origin);
+    // WaterWheel: W=1, D=1, H=2, radius=0 → only (10,10,5) and (10,10,6)
+    expect(tiles).toHaveLength(2);
+    const zValues = tiles.map((t) => t.Z).sort((a, b) => a - b);
+    expect(zValues).toEqual([5, 6]);
+    expect(tiles.every((t) => t.X === 10 && t.Y === 10)).toBe(true);
+  });
+
+  it("WindTurbine (2×2) expands to 3×3 bounding box at single Z level", () => {
+    const tiles = getBuildingFootprintTiles("WindTurbine.Folktails", origin);
+    // W=2, D=2, H=1, radius=1 → (2×1+1)² = 9 tiles at Z=5
+    expect(tiles).toHaveLength(9);
+    expect(tiles.every((t) => t.Z === 5)).toBe(true);
+    // All tiles should be within radius 1 of origin in XY
+    for (const t of tiles) {
+      expect(Math.abs(t.X - 10)).toBeLessThanOrEqual(1);
+      expect(Math.abs(t.Y - 10)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("LargeWindTurbine (3×3) expands to 5×5 bounding box at single Z level", () => {
+    const tiles = getBuildingFootprintTiles("LargeWindTurbine.Folktails", origin);
+    // W=3, D=3, H=1, radius=2 → 5×5 = 25 tiles at Z=5
+    expect(tiles).toHaveLength(25);
+    expect(tiles.every((t) => t.Z === 5)).toBe(true);
+  });
+
+  it("GeothermalEngine (2×4) expands with radius=3 (max(2,4)-1=3) at single Z level", () => {
+    const tiles = getBuildingFootprintTiles("GeothermalEngine.Folktails", origin);
+    // W=2, D=4, H=1, radius=3 → 7×7 = 49 tiles at Z=5
+    expect(tiles).toHaveLength(49);
+    // Should include tile at +3 offset (reaching far edge of 4-deep footprint)
+    expect(tiles.some((t) => t.X === 10 + 3 && t.Y === 10 && t.Z === 5)).toBe(true);
+    expect(tiles.some((t) => t.X === 10 - 3 && t.Y === 10 && t.Z === 5)).toBe(true);
+  });
+
+  it("LargeWaterWheel (2×2, H=2) expands to 3×3×2 = 18 tiles", () => {
+    const tiles = getBuildingFootprintTiles("LargeWaterWheel.IronTeeth", origin);
+    // W=2, D=2, H=2, radius=1 → 9 tiles × 2 Z levels = 18 tiles
+    expect(tiles).toHaveLength(18);
+    const zSet = new Set(tiles.map((t) => t.Z));
+    expect(zSet.has(5)).toBe(true);
+    expect(zSet.has(6)).toBe(true);
+  });
+
+  it("unknown template returns single origin tile (tolerant fallback)", () => {
+    const tiles = getBuildingFootprintTiles("FutureMod.Building", origin);
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0]).toEqual({ X: 10, Y: 10, Z: 5 } satisfies Coords);
+  });
+
+  it("faction suffix is stripped before lookup (WaterWheel.Folktails == WaterWheel)", () => {
+    const withSuffix = getBuildingFootprintTiles("WaterWheel.Folktails", origin);
+    const withoutSuffix = getBuildingFootprintTiles("WaterWheel", origin);
+    expect(withSuffix).toEqual(withoutSuffix);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// computeGlobalPowerDeficit — 1.0 schema (template-based)
 // ---------------------------------------------------------------------------
 
 describe("computeGlobalPowerDeficit", () => {
-  it("returns zero totals and hasDeficit=false when no entities have power nodes", () => {
+  it("returns zero totals and hasDeficit=false when no power buildings exist", () => {
     const world = makeWorld([]);
     const result = computeGlobalPowerDeficit(world);
     expect(result.totalOutput).toBe(0);
@@ -502,37 +683,40 @@ describe("computeGlobalPowerDeficit", () => {
     expect(result.hasDeficit).toBe(false);
   });
 
-  it("detects no deficit when output >= input", () => {
+  it("detects no deficit when output >= input (WaterWheel 80hp vs LumberMill 50hp)", () => {
     const world = makeWorld([
-      makeEntity("d1", "WaterWheel", {
-        MechanicalNode: { PowerInput: 0, PowerOutput: 200 },
+      makeEntity("d1", "WaterWheel.Folktails", {
+        BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+        "Inventory:ConstructionSite": { Storage: { Goods: [] } },
       }),
-      makeEntity("d2", "LumberMill", {
-        MechanicalNode: { PowerInput: 80, PowerOutput: 0 },
+      makeEntity("d2", "LumberMill.Folktails", {
+        BlockObject: { Coordinates: { X: 1, Y: 0, Z: 0 } },
+        Manufactory: { CurrentRecipe: "Plank", ProductionProgress: 0.0 },
+        "Inventory:ConstructionSite": { Storage: { Goods: [] } },
       }),
     ]);
     const result = computeGlobalPowerDeficit(world);
-    expect(result.totalOutput).toBe(200);
-    expect(result.totalInput).toBe(80);
+    expect(result.totalOutput).toBe(80);   // WaterWheel = 80hp
+    expect(result.totalInput).toBe(50);    // LumberMill = 50hp
     expect(result.hasDeficit).toBe(false);
   });
 
-  it("detects deficit when output < input", () => {
+  it("detects deficit when output < input (WaterWheel 80hp vs Smelter 200hp)", () => {
     const world = makeWorld([
-      makeEntity("d3", "WaterWheel", {
-        MechanicalNode: { PowerInput: 0, PowerOutput: 50 },
+      makeEntity("d3", "WaterWheel.Folktails", {
+        BlockObject: { Coordinates: { X: 0, Y: 0, Z: 0 } },
+        "Inventory:ConstructionSite": { Storage: { Goods: [] } },
       }),
-      makeEntity("d4", "LumberMill", {
-        MechanicalNode: { PowerInput: 80, PowerOutput: 0 },
-      }),
-      makeEntity("d5", "GearWorkshop", {
-        MechanicalNode: { PowerInput: 40, PowerOutput: 0 },
+      makeEntity("d4", "Smelter.Folktails", {
+        BlockObject: { Coordinates: { X: 1, Y: 0, Z: 0 } },
+        Manufactory: { CurrentRecipe: "MetalParts", ProductionProgress: 0.0 },
+        "Inventory:ConstructionSite": { Storage: { Goods: [] } },
       }),
     ]);
     const result = computeGlobalPowerDeficit(world);
-    expect(result.totalOutput).toBe(50);
-    expect(result.totalInput).toBe(120);
-    expect(result.deficit).toBe(70);
+    expect(result.totalOutput).toBe(80);   // WaterWheel = 80hp
+    expect(result.totalInput).toBe(200);   // Smelter = 200hp
+    expect(result.deficit).toBe(120);      // 200 - 80
     expect(result.hasDeficit).toBe(true);
   });
 });

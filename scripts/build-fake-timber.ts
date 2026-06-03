@@ -21,7 +21,19 @@ export interface FakeBuildingInventoryItem {
   amount: number;
 }
 
-/** Power data for a building's MechanicalNode component. */
+/**
+ * Power data for a building.
+ *
+ * @deprecated In Timberborn 1.0, power values are NOT stored in entity Components
+ * (there is no MechanicalNode component). Power is determined purely by template
+ * name via the KNOWN_POWER_HP catalog in world/power.ts. This field is retained
+ * for backwards-compatibility with production test helpers that still inject
+ * MechanicalNode for the detect-idle "no-power" cause path, but it is IGNORED
+ * by the power analysis module (buildPowerNetworks / getPowerNodes).
+ *
+ * For power analysis tests, use template names that appear in KNOWN_POWER_HP
+ * (e.g. "WaterWheel.Folktails", "LumberMill.Folktails") — no power field needed.
+ */
 export interface FakeBuildingPower {
   /** Hamsterpower consumed. 0 for producers. */
   input: number;

@@ -1,0 +1,143 @@
+{
+  "_comment": "Synthetic fixture derived from real Timberborn 1.0.13.0 save structure. PII stripped: settlement name, timestamps, real UUIDs replaced with synthetic IDs, and real coordinates randomized. Represents a power network with shaft connectivity: 3 WaterWheels connected via shafts to consumers, 1 GeothermalEngine, shaft chain bridging generators and consumers, 1 LumberMill, 1 Smelter, 1 WaterWheel (under construction, excluded), 1 isolated WaterWheel (no shaft nearby — legitimately isolated). Schema confirmed against real 1.0.13.0 save: entities have BlockObject + Inventory:ConstructionSite (finished) or BlockObject + ConstructionSite + Inventory:ConstructionSite (under construction). Shaft connectivity: WaterWheels at Z=3 connect via shaft at Z=4 (axle tile H=2) to consumers.",
+  "GameVersion": "1.0.13.0",
+  "Singletons": {
+    "MapSize": { "Size": { "X": 64, "Y": 64 } },
+    "DayNightCycle": { "DayNumber": 120, "DayProgress": 0.5 },
+    "FactionService": { "Id": "Folktails" },
+    "HazardousWeatherService": { "HazardousWeatherDuration": 6, "IsDrought": false }
+  },
+  "Entities": [
+    {
+      "_comment": "WaterWheel at Z=3 — connects via axle tile (10,20,4) to shaft chain at Z=4",
+      "Id": "fix-ww-001",
+      "Template": "WaterWheel.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 10, "Y": 20, "Z": 3 } },
+        "Inventory:ConstructionSite": { "Storage": { "Goods": [{ "Good": "Log", "Amount": 50 }] } }
+      }
+    },
+    {
+      "_comment": "WaterWheel at Z=3 — axle tile (11,20,4) adjacent to shaft at (12,20,4)",
+      "Id": "fix-ww-002",
+      "Template": "WaterWheel.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 11, "Y": 20, "Z": 3 } },
+        "Inventory:ConstructionSite": { "Storage": { "Goods": [{ "Good": "Log", "Amount": 50 }] } }
+      }
+    },
+    {
+      "_comment": "WaterWheel at Z=3 — axle tile (12,20,4) adjacent to shaft at (12,20,4)",
+      "Id": "fix-ww-003",
+      "Template": "WaterWheel.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 12, "Y": 20, "Z": 3 } },
+        "Inventory:ConstructionSite": { "Storage": { "Goods": [{ "Good": "Log", "Amount": 50 }] } }
+      }
+    },
+    {
+      "_comment": "GeothermalEngine at Z=4 — bounding box (2×4 footprint) reaches shaft at (15,24,4)",
+      "Id": "fix-geo-001",
+      "Template": "GeothermalEngine.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 15, "Y": 20, "Z": 4 } },
+        "Inventory:ConstructionSite": { "Storage": { "Goods": [{ "Good": "Plank", "Amount": 30 }, { "Good": "Log", "Amount": 50 }] } }
+      }
+    },
+    {
+      "_comment": "Shaft at Z=4 linking WaterWheel axle tiles to consumer footprints",
+      "Id": "fix-shaft-001",
+      "Template": "PowerShaft.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 12, "Y": 20, "Z": 4 }, "Orientation": "Cw0" },
+        "Inventory:ConstructionSite": { "Storage": { "Goods": [{ "Good": "Log", "Amount": 1 }] } }
+      }
+    },
+    {
+      "_comment": "Shaft at Z=4 continuing the shaft chain",
+      "Id": "fix-shaft-002",
+      "Template": "PowerShaft.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 13, "Y": 20, "Z": 4 }, "Orientation": "Cw0" },
+        "Inventory:ConstructionSite": { "Storage": { "Goods": [{ "Good": "Log", "Amount": 1 }] } }
+      }
+    },
+    {
+      "_comment": "Shaft at Z=4 reaching the LumberMill footprint region",
+      "Id": "fix-shaft-003",
+      "Template": "PowerShaft.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 14, "Y": 20, "Z": 4 }, "Orientation": "Cw0" },
+        "Inventory:ConstructionSite": { "Storage": { "Goods": [{ "Good": "Log", "Amount": 1 }] } }
+      }
+    },
+    {
+      "_comment": "Shaft at Z=4 adjacent to LumberMill bounding box and GeothermalEngine footprint",
+      "Id": "fix-shaft-004",
+      "Template": "PowerShaft.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 15, "Y": 24, "Z": 4 }, "Orientation": "Cw180" },
+        "Inventory:ConstructionSite": { "Storage": { "Goods": [{ "Good": "Log", "Amount": 1 }] } }
+      }
+    },
+    {
+      "_comment": "LumberMill at Z=4 — bounding box (2×3) at (16,22) extends to include (15,24,4) via shaft adjacency",
+      "Id": "fix-lm-001",
+      "Template": "LumberMill.Folktails",
+      "Components": {
+        "Workplace": { "DesiredWorkers": 1 },
+        "Manufactory": { "CurrentRecipe": "Plank", "ProductionProgress": 0.0, "IngredientsConsumed": false },
+        "BlockObject": { "Coordinates": { "X": 16, "Y": 22, "Z": 4 } },
+        "WorkplacePriority": { "Priority": "Normal" },
+        "WorkplaceWorkerType": { "WorkerType": "Beaver", "WasSet": true },
+        "Inventory:Manufactory": { "Storage": { "Goods": [] } },
+        "WorkshopProductivityCounter": { "DailyProductivity": {} },
+        "Inventory:ConstructionSite": { "Storage": { "Goods": [] } }
+      }
+    },
+    {
+      "_comment": "Smelter at Z=4 — bounding box (2×3) at (16,22) puts tile adjacent to shaft chain",
+      "Id": "fix-sm-001",
+      "Template": "Smelter.Folktails",
+      "Components": {
+        "Workplace": { "DesiredWorkers": 1 },
+        "Manufactory": { "CurrentRecipe": "MetalParts", "ProductionProgress": 0.0, "IngredientsConsumed": false },
+        "BlockObject": { "Coordinates": { "X": 14, "Y": 22, "Z": 4 } },
+        "WorkplacePriority": { "Priority": "Normal" },
+        "WorkplaceWorkerType": { "WorkerType": "Beaver", "WasSet": true },
+        "Inventory:Manufactory": { "Storage": { "Goods": [] } },
+        "WorkshopProductivityCounter": { "DailyProductivity": {} },
+        "Inventory:ConstructionSite": { "Storage": { "Goods": [] } }
+      }
+    },
+    {
+      "_comment": "Under construction WaterWheel — must be excluded from networks",
+      "Id": "fix-ww-uc-001",
+      "Template": "WaterWheel.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 30, "Y": 30, "Z": 5 } },
+        "ConstructionSite": { "BuildTimeProgressInHours": 0.0 },
+        "Inventory:ConstructionSite": { "Storage": { "Goods": [{ "Good": "Log", "Amount": 50 }] } },
+        "BuilderPrioritizable": {}
+      }
+    },
+    {
+      "_comment": "Isolated WaterWheel far from any shaft — represents a legitimately isolated generator",
+      "Id": "fix-ww-isolated",
+      "Template": "WaterWheel.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 50, "Y": 50, "Z": 0 } },
+        "Inventory:ConstructionSite": { "Storage": { "Goods": [{ "Good": "Log", "Amount": 50 }] } }
+      }
+    },
+    {
+      "Id": "fix-pop-001",
+      "Template": "BeaverAdult",
+      "Components": {
+        "Character": { "Alive": true },
+        "NamedEntity": { "Name": "Beaver" },
+        "Worker": {}
+      }
+    }
+  ]
+}

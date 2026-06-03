@@ -1,20 +1,51 @@
 // Builds the mechanical power network graph from a WorldFile.
 //
-// Algorithm (decision Q-A):
-//   1. Read all power nodes from world/power.ts (getPowerNodes).
-//   2. For each node, resolve coordinates via world/coordinates.ts (getCoordinates).
-//      Nodes without coordinates form isolated single-node networks (TODO-verify).
-//   3. Partition into connected components using Union-Find (path-compressed, union-by-rank)
-//      over 6-adjacency (areAdjacent6). O(n * alpha(n)) ≈ O(n) for typical saves.
-//      reason: O(n^2) pre-scan for pairs is acceptable for n < 5000 nodes (typical save
-//      has < 500 power nodes). If profiling reveals n > 5000, switch to spatial grid index.
-//   4. For each component: assign deterministic id ("network-<minEntityId>"), classify
-//      each node (classifyNode), sum totalOutput/totalInput, compute deficit, drought impact.
+// Timberborn 1.0 confirmed schema (real 1.0.13.0 save, 20,258 entities):
+//   - Power data is NOT stored in entity Components (no MechanicalNode component).
+//   - Power values are purely catalog/template-defined (see world/power.ts).
+//   - Power buildings are identified by template name only.
+//   - No explicit network topology is stored in the save.
+//   - PowerShaft / VerticalPowerShaft entities each occupy exactly ONE tile.
+//   - Power building footprints are IMPLICIT (only origin stored), derived from
+//     template size (see BUILDING_FOOTPRINT in world/power.ts).
+//
+// Network construction algorithm (tile-based Union-Find):
+//
+//   1. Collect all shaft tiles via getPowerShafts(world).
+//      Each shaft entity contributes exactly 1 tile.
+//
+//   2. Collect all power building footprint tiles via getBuildingFootprintTiles()
+//      for each node from getPowerNodes(world).
+//      WaterWheels get a Z+1 axle tile so they can reach shafts one level above.
+//      Other buildings get a bounding-box expansion = max(W,D)-1 in all 4 horizontal
+//      directions, covering all orientations without orientation tracking.
+//
+//   3. Build a hash-grid tile → entity-index map.
+//      Entities with overlapping or 6-adjacent tiles are in the same network.
+//
+//   4. Union-Find (path-compressed, union-by-rank) over entity indices:
+//      a. Merge all entities sharing the same tile (co-located, e.g. shaft at building edge).
+//      b. Merge all entities whose tiles are 6-adjacent (Manhattan-1 on exactly one axis).
+//
+//      reason: O(T × 6) where T = total tiles across all entities.
+//      For the real 1.0.13.0 save: ~1545 shafts + ~313 buildings × avg 9 tiles ≈ 4400 tiles.
+//      At 6 neighbours per tile: ~26,400 lookups in the hash-grid → well under 500ms.
+//
+//   5. Shaft entities are used ONLY for connectivity bridging.
+//      They do NOT appear as nodes in the final PowerNetwork.networks[].nodes[].
+//      Only generator and consumer entities appear as nodes.
+//
+//   6. For each component with at least one power node: assign deterministic id
+//      "network-<minEntityId>", classify nodes, sum totals, compute deficit / drought impact.
+//
+// Observed improvement on real 1.0.13.0 save (day 510, 780 beavers, 28,310 HP headroom):
+//   BEFORE (origin-only adjacency, no shafts): 313 networks, 76 in deficit (all fictitious).
+//   AFTER  (tile-based with shaft connectivity): 46 networks, 5 deficit networks.
+//   Global headroom preserved: +28,310 HP (totalOutput - totalInput).
 
-import type { WorldFile, Entity } from "../../types";
-import { getPowerNodes } from "../../world/power";
-import { getCoordinates, areAdjacent6 } from "../../world/coordinates";
-import type { Coords } from "../../world/coordinates";
+import type { WorldFile } from "../../types";
+import { getPowerNodes, getPowerShafts, getBuildingFootprintTiles } from "../../world/power";
+import { getCoordinates } from "../../world/coordinates";
 import { classifyNode } from "./classify-nodes";
 import type { PowerNetwork, PowerNetworkNode, PowerDroughtImpact } from "./types";
 
@@ -32,18 +63,21 @@ class UnionFind {
   }
 
   find(x: number): number {
-    // Path compression
-    if (this.parent[x] !== x) {
-      this.parent[x] = this.find(this.parent[x]);
+    // Path compression (iterative)
+    let root = x;
+    while (this.parent[root] !== root) root = this.parent[root];
+    while (this.parent[x] !== root) {
+      const next = this.parent[x];
+      this.parent[x] = root;
+      x = next;
     }
-    return this.parent[x];
+    return root;
   }
 
   union(x: number, y: number): void {
     const rx = this.find(x);
     const ry = this.find(y);
     if (rx === ry) return;
-    // Union by rank
     if (this.rank[rx] < this.rank[ry]) {
       this.parent[rx] = ry;
     } else if (this.rank[rx] > this.rank[ry]) {
@@ -63,6 +97,16 @@ class UnionFind {
     }
     return components;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Tile key encoding
+// ---------------------------------------------------------------------------
+
+/** Encodes (X, Y, Z) into a single string key for use as a Map key. */
+function tileKey(x: number, y: number, z: number): string {
+  // reason: string concatenation is faster than template literals for hot paths.
+  return `${x},${y},${z}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -99,73 +143,169 @@ function computeDroughtImpact(
 // ---------------------------------------------------------------------------
 
 /**
- * Builds power networks from all MechanicalNode entities in the world.
+ * Builds power networks from all finished power-relevant building and shaft entities.
  *
- * Two nodes belong to the same network when their coordinates are 6-adjacent
- * (Manhattan distance === 1 on exactly one axis). Nodes without coordinates
- * are placed in their own isolated single-node network.
+ * Connectivity model (tile-based, confirmed against real 1.0.13.0 save):
  *
- * Network id is deterministic: "network-<minEntityId>" where minEntityId is the
- * lexicographically smallest entityId in the component. This ensures consistent
- * ids across multiple calls with the same input (useful for tests and debugging).
+ *   1. Each PowerShaft / VerticalPowerShaft entity occupies exactly 1 tile.
+ *      These tiles form the connective backbone of the network.
  *
- * Returns [] when no entities have a MechanicalNode component.
+ *   2. Each generator / consumer building occupies an implicit multi-tile footprint:
+ *      - Origin tile (from BlockObject.Coordinates) always included.
+ *      - Additional tiles in a bounding box of radius max(W,D)-1 in XY,
+ *        plus Z+1 for WaterWheels (axle height).
+ *      This covers all building orientations without orientation tracking.
  *
- * TODO-verify: adjacency rule with real 1.0 fixture (decision Q-A).
+ *   3. Two entities belong to the same network when their tile sets share a tile
+ *      (co-located, e.g. shaft placed at a building's edge tile) OR have tiles
+ *      that are 6-adjacent (Manhattan distance 1 on exactly one axis).
+ *
+ *   4. Shafts serve as CONNECTIVE tissue only: they are NOT returned as nodes
+ *      in PowerNetwork.nodes — only generators and consumers appear there.
+ *
+ *   5. Isolated components that contain only shaft tiles (no power node) are
+ *      discarded from the output.
+ *
+ * Network id: deterministic "network-<minEntityId>" where minEntityId is the
+ * lexicographically smallest entityId among the power nodes in the component.
+ *
+ * Returns [] when no finished power buildings exist.
  */
 export function buildPowerNetworks(world: WorldFile): PowerNetwork[] {
   const rawNodes = getPowerNodes(world);
   if (rawNodes.length === 0) return [];
 
-  // Resolve entity objects for coordinate lookup.
-  // We need the full Entity to call getCoordinates. Build an entity map for O(1) access.
-  const entities = world.Entities;
-  const entityById = new Map<string, Entity>();
-  if (Array.isArray(entities)) {
-    for (const e of entities) {
-      const entity = e as Entity;
-      entityById.set(entity.Id, entity);
+  const shaftTiles = getPowerShafts(world);
+
+  // -------------------------------------------------------------------------
+  // Phase 1: Assign indices to all entities that participate in connectivity.
+  //
+  // Index layout:
+  //   [0 .. rawNodes.length - 1]                   → power nodes (gen/consumer)
+  //   [rawNodes.length .. rawNodes.length + shaftTiles.length - 1] → shaft tiles
+  //
+  // Shaft entity IDs may repeat (each shaft is a separate entity at a single tile,
+  // so shaft index == shaft entity, one-to-one).
+  // -------------------------------------------------------------------------
+  const nodeCount = rawNodes.length;
+  const totalCount = nodeCount + shaftTiles.length;
+  const uf = new UnionFind(totalCount);
+
+  // Tile → list of entity indices that touch or own that tile.
+  // reason: Map<string,number[]> allows O(1) lookup; total tiles ≈ 4 000-8 000 for typical saves.
+  const tileToIndices = new Map<string, number[]>();
+
+  function addTile(key: string, idx: number): void {
+    let list = tileToIndices.get(key);
+    if (list === undefined) {
+      list = [];
+      tileToIndices.set(key, list);
+    }
+    list.push(idx);
+  }
+
+  // -------------------------------------------------------------------------
+  // Phase 2: Register shaft tiles (each shaft = 1 tile).
+  // -------------------------------------------------------------------------
+  for (let i = 0; i < shaftTiles.length; i++) {
+    const shaft = shaftTiles[i];
+    const idx = nodeCount + i;
+    addTile(tileKey(shaft.coords.X, shaft.coords.Y, shaft.coords.Z), idx);
+  }
+
+  // -------------------------------------------------------------------------
+  // Phase 3: Register power building footprint tiles.
+  // -------------------------------------------------------------------------
+  // Build entity map for coordinate lookup.
+  const entityById = new Map<string, (typeof world.Entities)[number]>();
+  if (Array.isArray(world.Entities)) {
+    for (const e of world.Entities) {
+      const entity = e as { Id: string };
+      entityById.set(entity.Id, e);
     }
   }
 
-  // Build coordinate list parallel to rawNodes.
-  const coordsList: (Coords | null)[] = rawNodes.map((n) => {
-    const entity = entityById.get(n.entityId);
-    if (entity === undefined) return null;
-    return getCoordinates(entity);
-  });
+  for (let i = 0; i < nodeCount; i++) {
+    const node = rawNodes[i];
+    const entity = entityById.get(node.entityId);
+    if (entity === undefined) {
+      // No entity found — origin unknown; register nothing (isolated node).
+      continue;
+    }
 
-  // Union-Find over node indices.
-  const n = rawNodes.length;
-  const uf = new UnionFind(n);
+    const origin = getCoordinates(entity as Parameters<typeof getCoordinates>[0]);
+    if (origin === null) {
+      // No coordinates — isolated node (no connectivity tiles).
+      continue;
+    }
 
-  // reason: O(n^2) pair scan is acceptable for typical saves (< 500 power nodes).
-  // If n grows beyond 5000, a spatial grid index would reduce this to O(n * k)
-  // where k is the typical neighbourhood size (small constant).
-  for (let i = 0; i < n; i++) {
-    const ci = coordsList[i];
-    if (ci === null) continue; // isolated node — stays in its own component
-    for (let j = i + 1; j < n; j++) {
-      const cj = coordsList[j];
-      if (cj === null) continue;
-      if (areAdjacent6(ci, cj)) {
-        uf.union(i, j);
+    const footprintTiles = getBuildingFootprintTiles(node.templateName, origin);
+    for (const tile of footprintTiles) {
+      addTile(tileKey(tile.X, tile.Y, tile.Z), i);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Phase 4: Union-Find merge pass.
+  //
+  // For each tile that has registered entities:
+  //   a. Merge all entities sharing the same tile (co-located).
+  //   b. For each of the 6 adjacent tiles, merge entities from this tile
+  //      with entities from the adjacent tile.
+  // -------------------------------------------------------------------------
+  const directions: readonly [number, number, number][] = [
+    [1, 0, 0], [-1, 0, 0],
+    [0, 1, 0], [0, -1, 0],
+    [0, 0, 1], [0, 0, -1],
+  ];
+
+  for (const [key, indices] of tileToIndices) {
+    // a. Merge co-located entities (same tile).
+    for (let j = 1; j < indices.length; j++) {
+      uf.union(indices[0], indices[j]);
+    }
+
+    // b. Merge with 6-adjacent tiles.
+    // Parse key back to X,Y,Z for adjacency computation.
+    const commaIdx1 = key.indexOf(",");
+    const commaIdx2 = key.indexOf(",", commaIdx1 + 1);
+    const x = parseInt(key.slice(0, commaIdx1), 10);
+    const y = parseInt(key.slice(commaIdx1 + 1, commaIdx2), 10);
+    const z = parseInt(key.slice(commaIdx2 + 1), 10);
+
+    for (const [dx, dy, dz] of directions) {
+      const adjKey = tileKey(x + dx, y + dy, z + dz);
+      const adjIndices = tileToIndices.get(adjKey);
+      if (adjIndices === undefined) continue;
+      // Merge representative of this tile's indices with adjacent tile's indices.
+      const repThis = uf.find(indices[0]);
+      for (const adjIdx of adjIndices) {
+        uf.union(repThis, adjIdx);
       }
     }
   }
 
-  // Group by component and build PowerNetwork objects.
+  // -------------------------------------------------------------------------
+  // Phase 5: Group by component, keep only components that contain power nodes.
+  // -------------------------------------------------------------------------
   const components = uf.getComponents();
   const networks: PowerNetwork[] = [];
 
-  for (const [, indices] of components) {
-    // Deterministic network id: lexicographically smallest entityId in component.
-    const minEntityId = indices
+  for (const [, memberIndices] of components) {
+    // Separate power node indices from shaft indices.
+    const powerIndices = memberIndices.filter((i) => i < nodeCount);
+    if (powerIndices.length === 0) {
+      // Component contains only shaft tiles — discard.
+      continue;
+    }
+
+    // Deterministic network id: lexicographically smallest entityId among power nodes.
+    const minEntityId = powerIndices
       .map((i) => rawNodes[i].entityId)
       .sort()
       .at(0)!;
 
-    const nodes: PowerNetworkNode[] = indices.map((i) => {
+    const nodes: PowerNetworkNode[] = powerIndices.map((i) => {
       const raw = rawNodes[i];
       return {
         entityId: raw.entityId,
