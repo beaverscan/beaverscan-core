@@ -4,7 +4,7 @@
 
 import type { ScenarioProjection } from "@/lib/timberborn/analysis/drought/types";
 import { SeverityChip } from "./severity-chip";
-import { worstMargin, marginToSeverity, severityColor } from "./_utils";
+import { worstMargin, marginToSeverity, severityColor, formatStock } from "./_utils";
 
 type ScenarioLabels = {
   /** Scenario title, e.g. "Short drought (8 days)". Caller resolves. */
@@ -150,11 +150,11 @@ export function ScenarioCard({
         </p>
         <StatRow
           label={labels.needed}
-          value={String(scenario.waterNeeded)}
+          value={formatStock(scenario.waterNeeded)}
         />
         <StatRow
           label={labels.current}
-          value={String(scenario.currentWater)}
+          value={formatStock(scenario.currentWater)}
         />
         <StatRow
           label={labels.margin}
@@ -197,11 +197,11 @@ export function ScenarioCard({
         </p>
         <StatRow
           label={labels.needed}
-          value={String(scenario.foodNeeded)}
+          value={formatStock(scenario.foodNeeded)}
         />
         <StatRow
           label={labels.current}
-          value={String(scenario.currentFood)}
+          value={formatStock(scenario.currentFood)}
         />
         <StatRow
           label={labels.margin}

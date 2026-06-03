@@ -16,6 +16,7 @@
  * available as a dynamic segment, fonts and i18n must be initialized here.
  */
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Fraunces, Inter, JetBrains_Mono } from "next/font/google";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
@@ -107,10 +108,20 @@ export default async function LocaleLayout({
       className={`${fraunces.variable} ${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
       <body className="min-h-full flex flex-col">
+        {/*
+          Anti-flash theme init. strategy="beforeInteractive" causes Next.js to
+          inject this script into the document before any JS bundles are executed,
+          eliminating the React "Encountered a script tag" console warning that
+          occurs when a <script> tag is rendered as a React child. The script
+          itself is unchanged: reads localStorage["beaverscan.theme"] and applies
+          data-theme="dark" to <html> when the resolved preference is dark.
+        */}
+        <Script
+          id="theme-init"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: themeScript }}
+        />
         <NextIntlClientProvider messages={messages}>
           {children}
         </NextIntlClientProvider>
