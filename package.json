@@ -55,5 +55,21 @@
   "trustedDependencies": [
     "sharp",
     "unrs-resolver"
-  ]
+  ],
+  "_exports_comment": [
+    "WHY 'exports' is defined but not functional in MVP:",
+    "beaverscan-core is a Next.js application (not a library build). Publishing",
+    "it as '@beaverscan/core' on npm requires restructuring it as a dual package",
+    "(ESM + CJS) with a separate 'dist/' build step — premature for MVP.",
+    "During semana 9-12, beaverscan-app imports via workspace file: dependency",
+    "('\"@beaverscan/core\": \"file:../beaverscan-core\"') and uses TypeScript path",
+    "aliases to reach source files directly. These 'exports' entries are placeholders",
+    "ready for when we publish to npm (planned mes 4+ per docs/semana-9-10.md §A.2).",
+    "At that point, a 'tsup' or 'pkgroll' build step will emit 'dist/lib/share/index.js'",
+    "and 'dist/lib/timberborn/analysis/index.js' from these same source files."
+  ],
+  "exports": {
+    "./lib/share": "./src/lib/share/index.ts",
+    "./lib/timberborn/analysis": "./src/lib/timberborn/analysis/index.ts"
+  }
 }

@@ -1,0 +1,109 @@
+{
+  "_comment": "Synthetic fixture for share module tests. Not a real Timberborn save. Generated for semana-9-10 tests.",
+  "GameVersion": "0.7.6",
+  "Singletons": {
+    "DayNightCycle": {
+      "DayNumber": 142,
+      "DayProgress": 0.35
+    },
+    "MapSize": {
+      "Size": { "X": 16, "Y": 16 }
+    },
+    "FactionService": {
+      "Id": "Folktails"
+    },
+    "SettlementNameService": {
+      "Name": "Oakenvale"
+    },
+    "MapNameService": {
+      "Name": "Oasis",
+      "IsResource": false
+    },
+    "GameCycleService": {
+      "Cycle": 6,
+      "CycleDay": 2
+    },
+    "TerrainMap": {
+      "Heights": [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+    },
+    "WeatherDurationService": {
+      "CycleDayNumber": 3,
+      "CycleLength": 20,
+      "DroughtDuration": 8,
+      "IsBadtide": false,
+      "IsDrought": false
+    }
+  },
+  "Entities": [
+    {
+      "Id": "ent-001",
+      "Template": "BeaverAdult",
+      "Components": {
+        "Character": { "Alive": true }
+      }
+    },
+    {
+      "Id": "ent-002",
+      "Template": "BeaverAdult",
+      "Components": {
+        "Character": { "Alive": true }
+      }
+    },
+    {
+      "Id": "ent-003",
+      "Template": "BeaverChild",
+      "Components": {
+        "Character": { "Alive": true }
+      }
+    },
+    {
+      "Id": "ent-004",
+      "Template": "Lodge.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 4, "Y": 4, "Z": 2 } }
+      }
+    },
+    {
+      "Id": "ent-005",
+      "Template": "LumberjackFlag.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 5, "Y": 5, "Z": 2 } }
+      }
+    },
+    {
+      "Id": "ent-006",
+      "Template": "WaterPump.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 6, "Y": 3, "Z": 1 } }
+      }
+    },
+    {
+      "Id": "ent-007",
+      "Template": "PowerWheel.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 7, "Y": 6, "Z": 2 } }
+      }
+    },
+    {
+      "Id": "ent-008",
+      "Template": "GearWorkshop.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 8, "Y": 7, "Z": 2 } }
+      }
+    },
+    {
+      "Id": "ent-009",
+      "Template": "Forester.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 9, "Y": 8, "Z": 2 } }
+      }
+    },
+    {
+      "Id": "ent-010",
+      "Template": "Grill.Folktails",
+      "Components": {
+        "BlockObject": { "Coordinates": { "X": 10, "Y": 5, "Z": 2 } }
+      }
+    }
+  ]
+}

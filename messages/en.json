@@ -260,5 +260,51 @@
     "legal": "Legal",
     "about": "About",
     "repo": "Source on GitHub"
+  },
+  "share": {
+    "dialog": {
+      "title": "Share your colony",
+      "description": "Create a public link to share your colony's state."
+    },
+    "options": {
+      "includeSettlementName": "Include settlement name",
+      "includeTimestamps": "Include timestamps",
+      "includePostmortem": "Include postmortem",
+      "postmortemDisabled": "No postmortem available (colony alive)"
+    },
+    "preview": {
+      "title": "Preview",
+      "settlementHidden": "(hidden)",
+      "colonyDay": "Day {day}",
+      "beavers": "{n} beavers",
+      "postmortemYes": "Postmortem: Yes",
+      "postmortemNo": "Postmortem: No",
+      "size": "~{kb} KB"
+    },
+    "actions": {
+      "share": "Share",
+      "cancel": "Cancel",
+      "copyUrl": "Copy URL",
+      "copyToken": "Copy token",
+      "copied": "Copied!",
+      "openShare": "Open share in new tab",
+      "done": "Done",
+      "retry": "Retry",
+      "uploading": "Uploading…"
+    },
+    "success": {
+      "title": "Share created",
+      "urlLabel": "Public URL",
+      "tokenLabel": "Delete token",
+      "tokenWarning": "Save this token now — it won't be shown again. You'll need it to delete this share."
+    },
+    "errors": {
+      "invalid": "Invalid payload (this is a bug, please report)",
+      "turnstile": "Anti-bot check failed, try again",
+      "tooLarge": "Payload too large, reduce data shared",
+      "rateLimit": "Rate limit exceeded, try again in a few minutes",
+      "server": "Server error, try again",
+      "network": "Network error, check your connection"
+    }
   }
 }

@@ -260,5 +260,51 @@
     "legal": "Aviso legal",
     "about": "Acerca de",
     "repo": "Código en GitHub"
+  },
+  "share": {
+    "dialog": {
+      "title": "Comparte tu colonia",
+      "description": "Crea un enlace público para compartir el estado de tu colonia."
+    },
+    "options": {
+      "includeSettlementName": "Incluir nombre del asentamiento",
+      "includeTimestamps": "Incluir marcas de tiempo",
+      "includePostmortem": "Incluir postmortem",
+      "postmortemDisabled": "Sin postmortem disponible (colonia viva)"
+    },
+    "preview": {
+      "title": "Vista previa",
+      "settlementHidden": "(oculto)",
+      "colonyDay": "Día {day}",
+      "beavers": "{n} castores",
+      "postmortemYes": "Postmortem: Sí",
+      "postmortemNo": "Postmortem: No",
+      "size": "~{kb} KB"
+    },
+    "actions": {
+      "share": "Compartir",
+      "cancel": "Cancelar",
+      "copyUrl": "Copiar URL",
+      "copyToken": "Copiar token",
+      "copied": "¡Copiado!",
+      "openShare": "Abrir enlace en nueva pestaña",
+      "done": "Listo",
+      "retry": "Reintentar",
+      "uploading": "Subiendo…"
+    },
+    "success": {
+      "title": "Enlace creado",
+      "urlLabel": "URL pública",
+      "tokenLabel": "Token de borrado",
+      "tokenWarning": "Guarda este token ahora — no se volverá a mostrar. Lo necesitarás para eliminar este enlace."
+    },
+    "errors": {
+      "invalid": "Datos no válidos (es un error, por favor repórtalo)",
+      "turnstile": "Verificación anti-bot fallida, inténtalo de nuevo",
+      "tooLarge": "Datos demasiado grandes, reduce la información compartida",
+      "rateLimit": "Límite de peticiones alcanzado, inténtalo en unos minutos",
+      "server": "Error de servidor, inténtalo de nuevo",
+      "network": "Error de red, comprueba tu conexión"
+    }
   }
 }

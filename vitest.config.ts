@@ -21,6 +21,7 @@ export default defineConfig({
       "tests/**/*.test.ts",
       "tests/**/*.test.tsx",
       "src/**/*.test.ts",
+      "src/**/*.test.tsx",
     ],
     coverage: {
       provider: "v8",
@@ -28,6 +29,7 @@ export default defineConfig({
       include: [
         "src/lib/timberborn/parser/**",
         "src/lib/timberborn/analysis/**",
+        "src/lib/share/**",
       ],
       thresholds: {
         // Global thresholds — must satisfy both parser and analysis coverage.
