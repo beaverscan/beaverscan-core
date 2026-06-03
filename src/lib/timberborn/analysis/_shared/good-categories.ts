@@ -5,7 +5,9 @@
 // and ensures new food goods added to goods.json are picked up automatically.
 //
 // WATER_GOOD_ID is hardcoded because Water is a unique fluid with a known ID.
-// TODO: verify exact Good.Id casing ("Water") against real 1.0 fixtures — assumed PascalCase.
+// CONFIRMED in 1.0 saves: Good.Id for water is "Water" (PascalCase, plain string).
+// Confirmed from real saves: WaterPump outputs "Water", MediumTank stores "Water".
+// Badwater (contaminated water) uses "Badwater" (also PascalCase, confirmed).
 
 import { listGoodsByCategory } from "../../catalog";
 
@@ -19,7 +21,13 @@ export const FOOD_GOOD_IDS: readonly string[] = listGoodsByCategory("food")
   .sort();
 
 /**
- * Good ID for water in the catalog.
- * TODO: verify exact casing against real 1.0 fixtures.
+ * Good ID for water.
+ * CONFIRMED in 1.0 saves: "Water" (PascalCase).
  */
 export const WATER_GOOD_ID = "Water";
+
+/**
+ * Good ID for badwater (contaminated water).
+ * CONFIRMED in 1.0 saves: "Badwater" (PascalCase).
+ */
+export const BADWATER_GOOD_ID = "Badwater";

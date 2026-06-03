@@ -4,7 +4,9 @@
 // is done downstream in the parser via type guards, not here.
 //
 // Named component types below represent the fields we actually read in analysis.
-// Fields confirmed against 17 real 1.0 saves (versions 1.0.12.6–1.0.13.0).
+// Fields confirmed against real 1.0 saves (versions 1.0.12.6–1.0.13.0),
+// including the 3 fixtures in tests/fixtures/saves/ (early day 53, autosave cycle 26,
+// late day 510) — 1.0.12.6-e293177-sw and 1.0.13.0-1e60728-sw.
 
 import type { Vector3Int } from "./singletons";
 
@@ -40,55 +42,111 @@ export interface BlockObjectComponent {
 }
 
 // Single line item in an inventory storage array.
-// Shape confirmed as nested { Good: { Id: string }; Amount: number }.
-// Flat { GoodId: string; Amount: number } is a fallback for older pre-1.0 saves.
+// CONFIRMED 1.0 shape: { Good: string; Amount: number }
+// Good is a plain string ID (e.g. "Log", "Water", "Plank") — NOT a nested { Id: string }.
+// Nested { Good: { Id: string }, Amount } is a pre-1.0 legacy shape, still handled as
+// fallback in world/inventory.ts.
 export interface InventoryStock {
-  Good: { Id: string };
+  // In 1.0: plain string ID (e.g. "Log", "Water").
+  // Pre-1.0 legacy: may be { Id: string } — handled as fallback in world/inventory.ts.
+  Good: string | { Id: string };
   Amount: number;
 }
 
 // Item storage component attached to warehouses, buildings with input/output buffers, etc.
-// Component key "Inventory" confirmed in 1.0 saves.
-// TODO-verify: exact field name inside ("Storage" vs "Goods" vs "Contents") — parser tries all three.
+//
+// CONFIRMED in 1.0 saves: inventory components use NAMESPACED keys, never plain "Inventory".
+// Observed keys: "Inventory:Stockpile", "Inventory:Manufactory", "Inventory:SimpleOutputInventory",
+//   "Inventory:GoodStack", "Inventory:ConstructionSite", "Inventory:Wonder",
+//   "Inventory:FireworkLauncher".
+//
+// CONFIRMED field shape inside each namespaced key:
+//   { Storage: { Goods: [{ Good: string, Amount: number }, ...] } }
+// "Storage" is the correct intermediate key. "Goods" is the correct array key.
+// There is NO plain "Inventory" component in 1.0. Not "Contents", not "Stock".
+//
+// NOTE: In GoodStack (Inventory:GoodStack), the Good field is a plain string ID
+// (e.g. "Berries"), not a nested object. This is the universal 1.0 item shape.
+//
+// For usage see world/inventory.ts which handles all legacy shapes as fallbacks.
 export interface InventoryComponent {
-  Storage?: InventoryStock[];
+  Storage?: {
+    Goods?: InventoryStock[];
+  };
 }
 
 // Worker assignment for a production building or workplace.
-// TODO-verify: component key "WorkplaceWorkers" vs "Workers" or "Workplace" against 1.0 fixtures.
-export interface WorkplaceWorkersComponent {
+// CONFIRMED in 1.0 saves: component key is "Workplace" (NOT "WorkplaceWorkers").
+// Shape: { DesiredWorkers: number }
+// AssignedWorkers DOES NOT EXIST in this component in 1.0.
+// To get assigned count, cross-reference Worker.Workplace on each BeaverAdult/Bot entity.
+// See world/workers.ts buildWorkerIndex() for the correct approach.
+//
+// "Worker" component on a BeaverAdult/Bot has shape: { Workplace: "<entity-id>" }
+// "WorkplaceWorkers" does NOT exist in 1.0.
+export interface WorkplaceComponent {
   DesiredWorkers: number;
-  // Entity IDs of currently assigned workers.
-  // TODO-verify: "AssignedWorkers" field name and that it's an ID array (not a count).
-  AssignedWorkers: string[];
+  // AssignedWorkers is absent in 1.0. Kept as optional for pre-1.0 backward compat.
+  AssignedWorkers?: string[] | number;
 }
 
+/** @deprecated Use WorkplaceComponent. Alias kept for pre-1.0 compat path only. */
+export type WorkplaceWorkersComponent = WorkplaceComponent;
+
 // Production building state.
-// TODO-verify: component key "Manufactory" and field names against 1.0 fixtures.
+// CONFIRMED in 1.0 saves: component key is "Manufactory".
+// CONFIRMED field names:
+//   - CurrentRecipe: string | undefined — recipe ID (e.g. "GrilledPotato"). Present only when a recipe is active.
+//   - ProductionProgress: number — 0.0–1.0 progress within current cycle.
+//   - IngredientsConsumed: boolean — true when ingredients already consumed for this cycle.
+//   - FuelRemaining: number | undefined — for fuel-burning buildings.
+// "ProductionRecipeId", "CurrentRecipeId", "RecipeId", "IsWorking" do NOT exist in 1.0.
+// Kept as optional fields for pre-1.0 compatibility in fallback paths.
 export interface ManufactoryComponent {
-  // ID into the recipes catalog.
-  // TODO-verify: field name ("ProductionRecipeId" vs "CurrentRecipeId" or "RecipeId")
+  // CONFIRMED 1.0 field name.
+  CurrentRecipe?: string;
+  // 1.0 confirmed fields.
+  ProductionProgress?: number;
+  IngredientsConsumed?: boolean;
+  FuelRemaining?: number;
+  // Legacy / pre-1.0 fallback names — not present in 1.0 saves.
   ProductionRecipeId?: string;
   CurrentRecipeId?: string;
   RecipeId?: string;
-  IsWorking?: boolean;
 }
 
-// Mechanical power network participant (consumers and producers).
-// TODO-verify: component key "MechanicalNode" against 1.0 fixtures.
+// Mechanical power network participant.
+// CONFIRMED ABSENT in 1.0 saves: "MechanicalNode" does NOT exist as a component.
+// Searched 20,258 entities across the full 1.0.13.0-1e60728-sw save — zero occurrences.
+// Power values are STATIC in 1.0 and defined by the building template (see world/power.ts).
+// "PowerMeter" exists (on the logic-gate building) but "MechanicalNode" does not.
+//
+// This interface is kept only as dead-code documentation of what was expected pre-1.0.
+// Do not read "MechanicalNode" from entity Components. Use KNOWN_POWER_HP in world/power.ts.
+//
+// @deprecated No-op in 1.0. Retained for potential future game version compatibility only.
 export interface MechanicalNodeComponent {
-  // Watts consumed (consumers) or 0 (producers).
   PowerInput: number;
-  // Watts produced (producers) or 0 (consumers).
   PowerOutput: number;
 }
 
 // Housing slot.
-// TODO-verify: component key "Dwelling" and field names against 1.0 fixtures.
+// CONFIRMED in 1.0 saves: component key is "Dwelling" (present on housing entities).
+// CONFIRMED field shape: {} — the Dwelling component on housing entities is an EMPTY object.
+// NumberOfSleepers does NOT exist in the Dwelling component in 1.0.
+//
+// HOW HOUSING WORKS IN 1.0:
+//   - Beavers carry a "Dweller" component: { Home: "<entity-id>" }
+//   - The housing entity itself has an empty "Dwelling" component (presence = it IS housing).
+//   - To count sleepers per housing entity: index Dweller.Home from all alive BeaverAdult/BeaverChild.
+//   - world/dwelling.ts getDwellingPoints() will need to be updated to use this approach.
+//
+// NumberOfSleepers and Sleepers[] do NOT exist in 1.0 saves.
+// Kept as optional for potential pre-1.0 backward compat.
 export interface DwellingComponent {
-  NumberOfSleepers: number;
-  // Entity IDs of assigned residents.
-  // TODO-verify: "Sleepers" field name and that it's an ID array.
+  // In 1.0 the Dwelling component is an empty object {}.
+  // NumberOfSleepers does not exist in 1.0. Use Dweller cross-reference instead.
+  NumberOfSleepers?: number;
   Sleepers?: string[];
 }
 
@@ -110,11 +168,39 @@ export interface BeaverLongevityComponent {
   ExpectedLongevity: number;
 }
 
-// Loose goods on the ground (not in an inventory).
-// TODO-verify: component key "GoodStack" vs "GoodPile" or "ResourceNode".
+// Loose goods attached to natural resources (e.g. BlueberryBush) or on the ground.
+// CONFIRMED in 1.0 saves: component key is "Inventory:GoodStack" (namespaced), NOT plain "GoodStack".
+// "GoodPile" and "ResourceNode" do NOT exist as component keys in 1.0.
+//
+// CONFIRMED 1.0 shape: { Storage: { Goods: [{ Good: string, Amount: number }] } }
+// Same shape as all other Inventory:* components.
+// Example: BlueberryBush has Inventory:GoodStack with Good: "Berries", Amount: 1.
+//
+// The GoodStackComponent below represents what is accessed via parseInventoryComponent()
+// in world/inventory.ts, not the raw component shape.
 export interface GoodStackComponent {
-  Good: { Id: string };
+  // In 1.0: plain string ID.
+  Good: string | { Id: string };
   Amount: number;
+}
+
+// Dwelling assignment for a single beaver or bot.
+// CONFIRMED in 1.0 saves: "Dweller" component is on BeaverAdult/BeaverChild entities.
+// Shape: { Home: "<entity-id-of-housing-building>" }
+// This is the CORRECT way to count housing occupancy in 1.0 (not DwellingComponent.NumberOfSleepers).
+export interface DwellerComponent {
+  // Entity ID of the housing building this creature is assigned to.
+  Home: string;
+}
+
+// Worker assignment for a single beaver or bot.
+// CONFIRMED in 1.0 saves: "Worker" component is on BeaverAdult/BeaverChild/Bot entities.
+// Shape: { Workplace: "<entity-id-of-workplace>" }
+// This is the only way to count assigned workers per workplace in 1.0.
+// The "Workplace" building entity itself only has DesiredWorkers — NOT AssignedWorkers.
+export interface WorkerComponent {
+  // Entity ID of the workplace this creature is assigned to.
+  Workplace: string;
 }
 
 // --- Type guard helper ---

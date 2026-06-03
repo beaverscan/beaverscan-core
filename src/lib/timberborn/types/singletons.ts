@@ -31,22 +31,77 @@ export interface PlayTimeSingleton {
   PlayTime: number;
 }
 
+// CONFIRMED ABSENT in 1.0 saves: "WeatherDurationService" does NOT exist as a singleton key.
+// The old monolithic WeatherDurationService was replaced in 1.0 by separate services:
+//   - "HazardousWeatherService": { HazardousWeatherDuration: number, IsDrought: boolean }
+//   - "DroughtWeather": { MinDroughtDuration, MaxDroughtDuration, HandicapMultiplier, HandicapCycles }
+//   - "BadtideWeather": { MinBadtideWeatherDuration, MaxBadtideWeatherDuration, ... }
+//   - "TemperateWeatherDurationService": { MinTemperateWeatherDuration, MaxTemperateWeatherDuration, TemperateWeatherDuration }
+//   - "HazardousWeatherHistory": { HistoryData: [{ HazardousWeatherId: string, Duration: number }] }
+//
+// This interface is kept for pre-1.0 backward compatibility only.
 export interface WeatherDurationServiceSingleton {
-  // Days elapsed within the current weather cycle.
-  // TODO-verify: field name ("CycleDayNumber" vs "DayInCycle" or similar).
+  // Pre-1.0 field names — none of these exist in 1.0 saves.
   CycleDayNumber?: number;
-  // Total length of the current weather cycle in days.
-  // TODO-verify: field name ("CycleLength" vs "TotalCycleDays").
   CycleLength?: number;
-  // Length of the drought portion within the cycle in days.
-  // TODO-verify: field name ("DroughtDuration") and type (int vs float).
   DroughtDuration?: number;
-  // Whether the colony is currently in a badtide event.
-  // TODO-verify: field name ("IsBadtide") and confirm it's a boolean.
   IsBadtide?: boolean;
-  // Whether a drought is active right now.
-  // TODO-verify: field name ("IsDrought").
   IsDrought?: boolean;
+}
+
+// CONFIRMED in 1.0 saves: singleton key "HazardousWeatherService".
+// This is the primary drought/badtide state source in 1.0.
+// HazardousWeatherDuration: current or upcoming hazardous weather duration in days (integer).
+// IsDrought: true when a drought is currently active.
+// Note: badtide state is NOT directly exposed as IsBadtide here.
+// To detect badtide, cross-reference HazardousWeatherHistory.HistoryData
+// for the most recent event with HazardousWeatherId === "BadtideWeather".
+export interface HazardousWeatherServiceSingleton {
+  HazardousWeatherDuration: number;
+  IsDrought: boolean;
+}
+
+// CONFIRMED in 1.0 saves: singleton key "DroughtWeather".
+// Static configuration for drought difficulty (not live cycle state).
+export interface DroughtWeatherSingleton {
+  MinDroughtDuration: number;
+  MaxDroughtDuration: number;
+  HandicapMultiplier: number;
+  HandicapCycles: number;
+}
+
+// CONFIRMED in 1.0 saves: singleton key "BadtideWeather".
+// Static configuration for badtide difficulty.
+export interface BadtideWeatherSingleton {
+  MinBadtideWeatherDuration: number;
+  MaxBadtideWeatherDuration: number;
+  HandicapMultiplier: number;
+  HandicapCycles: number;
+  CyclesBeforeRandomizing: number;
+  ChanceBadtideWeather: number;
+}
+
+// CONFIRMED in 1.0 saves: singleton key "TemperateWeatherDurationService".
+// Contains current temperate (non-hazardous) phase duration.
+export interface TemperateWeatherDurationServiceSingleton {
+  MinTemperateWeatherDuration: number;
+  MaxTemperateWeatherDuration: number;
+  TemperateWeatherDuration: number;
+}
+
+// CONFIRMED in 1.0 saves: singleton key "HazardousWeatherHistory".
+// Rolling history of past hazardous weather events with their durations.
+export interface HazardousWeatherHistorySingleton {
+  HistoryData: Array<{
+    HazardousWeatherId: string; // e.g. "DroughtWeather" | "BadtideWeather"
+    Duration: number;           // in days
+  }>;
+}
+
+// CONFIRMED in 1.0 saves: singleton key "WorkingHoursManager".
+// WorkedPartOfDay: fraction of day beavers spend working (0.6666667 = 16h of 24h).
+export interface WorkingHoursManagerSingleton {
+  WorkedPartOfDay: number;
 }
 
 // Confirmed in 1.0 saves: MapSize.Size.{X,Y} — NOT MapSize.{X,Y}.
@@ -61,20 +116,48 @@ export interface MapSizeSingleton {
 }
 
 export interface TerrainMapSingleton {
-  // In 1.0 saves, terrain uses TerrainMap.Voxels (3D array), NOT Heights.
-  // Heights is NOT present in 1.0 saves — do not use.
-  // TODO: extract a 2D heightmap from Voxels in a future iteration (post-MVP).
-  Voxels?: unknown;
-  // Heights may appear in pre-1.0 saves (charperbonaroo v20210917).
-  // Kept here for backwards compatibility; getHeights() returns null for 1.0 saves
-  // because Heights is absent. The field is optional and explicitly not used for 1.0.
+  // CONFIRMED in 1.0 saves: terrain uses TerrainMap.Voxels.Array (3D voxel array), NOT Heights.
+  // Shape: { Array: "<space-separated integers>" }
+  // Token count = W * H * numLayers (1,507,328 = 256 * 256 * 23 for the tested 256x256 map).
+  // Layout: index = z * (W * H) + y * W + x (row-major within each z-layer).
+  // Heights is NOT present in 1.0 saves — present only in pre-1.0 (charperbonaroo-era) saves.
+  Voxels?: { Array?: string | number[] } | unknown;
+  // Present only in pre-1.0 saves. Kept for backwards compat; absent in all 1.0 saves tested.
   Heights?: unknown;
 }
 
 export interface WaterMapSingleton {
-  // Depth of water per tile. Parallel to terrain tile grid.
-  // TODO-verify: field name ("WaterDepths" vs "Depths" or "WaterLevels").
+  // CONFIRMED ABSENT in 1.0 saves: "WaterMap" singleton does NOT exist.
+  // The confirmed 1.0 singleton key is "WaterMapNew" — see WaterMapNewSingleton below.
+  // This interface retained as a pre-1.0 fallback only.
   WaterDepths?: number[];
+}
+
+// CONFIRMED in 1.0 saves: singleton key "WaterMapNew".
+// Shape: { Levels: number, WaterColumns: { Array: "<space-sep tokens>" }, ColumnOutflows: { Array: "..." } }
+// Levels = 4 for the tested 256x256 map (4 vertical water layers).
+// WaterColumns.Array token count = W * H * Levels (262,144 for 256x256x4).
+export interface WaterMapNewSingleton {
+  Levels: number;
+  WaterColumns?: { Array?: string };
+  ColumnOutflows?: { Array?: string };
+}
+
+// CONFIRMED in 1.0 saves: "SoilMoistureSimulator" singleton key.
+// Shape: { Size: number, MoistureLevels: { Array: "<space-sep tokens>" } }
+// Size = 3 (3 vertical moisture layers). Token count = W * H * Size.
+// MoistureLevels.Array is a space-separated string of integer tokens.
+export interface SoilMoistureSimulatorSingleton {
+  Size?: number;
+  MoistureLevels?: { Array?: string } | number[];
+}
+
+// CONFIRMED in 1.0 saves: "SoilContaminationSimulator" singleton key.
+// Shape: { Size: number, ContaminationCandidates: { Array: "..." }, ContaminationLevels: { Array: "..." } }
+export interface SoilContaminationSimulatorSingleton {
+  Size?: number;
+  ContaminationCandidates?: { Array?: string };
+  ContaminationLevels?: { Array?: string } | number[];
 }
 
 // Confirmed: SettlementNameService exists but may not carry colony name in 1.0.
@@ -125,16 +208,13 @@ export interface BeaverNameServiceSingleton {
   Names: string[];
 }
 
-export interface SoilMoistureSimulatorSingleton {
-  // Moisture level per tile.
-  // TODO-verify: singleton key name and field name ("MoistureLevels").
-  MoistureLevels?: number[];
-}
+// Note: The canonical types for SoilMoistureSimulator and SoilContaminationSimulator
+// are defined above (after WaterMapNewSingleton) with CONFIRMED 1.0 field shapes.
+// ResourceContaminationMap does NOT exist in 1.0 — the confirmed key is SoilContaminationSimulator.
 
+/** @deprecated Use SoilContaminationSimulatorSingleton. "ResourceContaminationMap" does not exist in 1.0. */
 export interface ResourceContaminationMapSingleton {
-  // Badwater contamination level per tile.
-  // TODO-verify: singleton key name and field name ("ContaminationLevels").
-  ContaminationLevels?: number[];
+  ContaminationLevels?: { Array?: string } | number[];
 }
 
 // PopulationService does NOT exist in 1.0 saves.
@@ -143,14 +223,35 @@ export interface ResourceContaminationMapSingleton {
 
 // The Singletons block in world.json is a flat object keyed by service name.
 // All fields are optional because any singleton may be absent in older saves.
+// Fields marked "Confirmed 1.0" were verified against real 1.0.12.6 and 1.0.13.0 saves.
 export interface Singletons {
+  // Confirmed in 1.0 saves.
   DayNightCycle?: DayNightCycleSingleton;
   PlayTime?: PlayTimeSingleton;
+  // WeatherDurationService does NOT exist in 1.0 saves (replaced by below services).
+  // Kept for pre-1.0 compat.
   WeatherDurationService?: WeatherDurationServiceSingleton;
-  // Confirmed: MapSize.Size.{X,Y} (nested). See MapSizeSingleton for schema.
+  // Confirmed 1.0: replaces WeatherDurationService. Primary drought/badtide state.
+  HazardousWeatherService?: HazardousWeatherServiceSingleton;
+  // Confirmed 1.0: drought difficulty config.
+  DroughtWeather?: DroughtWeatherSingleton;
+  // Confirmed 1.0: badtide difficulty config.
+  BadtideWeather?: BadtideWeatherSingleton;
+  // Confirmed 1.0: temperate phase duration config.
+  TemperateWeatherDurationService?: TemperateWeatherDurationServiceSingleton;
+  // Confirmed 1.0: rolling history of past hazardous weather events.
+  HazardousWeatherHistory?: HazardousWeatherHistorySingleton;
+  // Confirmed 1.0: beaver working hours fraction.
+  WorkingHoursManager?: WorkingHoursManagerSingleton;
+  // Confirmed 1.0: MapSize.Size.{X,Y} (nested). See MapSizeSingleton for schema.
   MapSize?: MapSizeSingleton;
+  // Confirmed 1.0.
   TerrainMap?: TerrainMapSingleton;
+  // Pre-1.0 compat only. In 1.0 the key is "WaterMapNew".
   WaterMap?: WaterMapSingleton;
+  // Confirmed 1.0: replaces WaterMap.
+  WaterMapNew?: WaterMapNewSingleton;
+  // Pre-1.0 compat only. "SettlementNameService" does NOT exist in 1.0 saves.
   SettlementNameService?: SettlementNameServiceSingleton;
   // Confirmed in 1.0 saves.
   MapNameService?: MapNameServiceSingleton;
@@ -164,7 +265,11 @@ export interface Singletons {
   BotPopulation?: BotPopulationSingleton;
   // Confirmed in 1.0 saves.
   BeaverNameService?: BeaverNameServiceSingleton;
+  // Confirmed 1.0: soil moisture per tile.
   SoilMoistureSimulator?: SoilMoistureSimulatorSingleton;
+  // Confirmed 1.0: badwater contamination per tile. ("ResourceContaminationMap" does NOT exist in 1.0.)
+  SoilContaminationSimulator?: SoilContaminationSimulatorSingleton;
+  // Pre-1.0 compat only — deprecated.
   ResourceContaminationMap?: ResourceContaminationMapSingleton;
   // Allow unknown singletons introduced in future game versions without breaking the parser.
   // reason: game adds new services with patches; Record allows forward compatibility.

@@ -6,14 +6,17 @@ import type { Singletons } from "./singletons";
 import type { Entity } from "./entities";
 
 // Top-level shape of the parsed world.json content.
-// All optional top-level fields beyond GameVersion and Singletons need fixture confirmation.
+// Confirmed against real 1.0 saves (1.0.12.6-e293177-sw and 1.0.13.0-1e60728-sw).
 export interface WorldFile {
-  // Game version string, e.g. "0.6.8.0".
+  // Game version string, e.g. "1.0.13.0-1e60728-sw".
   GameVersion: string;
   // Global service state. See Singletons for individual service types.
   Singletons: Singletons;
   // All in-world objects: buildings, beavers, bots, resources, flags, etc.
   Entities: Entity[];
-  // TODO: verify with real fixture — confirm whether a top-level timestamp key exists
-  // and what its exact name is ("Timestamp", "SaveTime", "CreatedAt", or absent).
+  // CONFIRMED in 1.0 saves: "Timestamp" is the top-level field name.
+  // Format: "YYYY-MM-DD HH:MM:SS" (wall-clock time of the save).
+  // This is PII — anonymize-save.ts replaces it with "2026-01-01 00:00:00".
+  // The field is present in all tested 1.0 saves (both 1.0.12.6 and 1.0.13.0).
+  Timestamp?: string;
 }

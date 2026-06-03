@@ -36,24 +36,55 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 // ---------------------------------------------------------------------------
 
 /**
- * Extracts all entities with an occupied Dwelling component (sleepers > 0).
+ * Extracts all housing entities and their occupancy counts.
  *
- * An entity is included when ALL of these are true:
- *   1. Components.Dwelling.NumberOfSleepers is a number > 0.
- *   2. Coordinates can be resolved via the tolerant fallback chain.
+ * CONFIRMED in 1.0 saves: the "Dwelling" component key is correct, but the component
+ * is an EMPTY object {}. NumberOfSleepers does NOT exist in 1.0.
  *
- * Entities with NumberOfSleepers === 0 (empty housing) are silently excluded.
- * Entities missing the Dwelling component or with unresolvable coordinates
- * are silently excluded without throwing.
+ * CORRECT 1.0 APPROACH:
+ *   - Housing entity: has a "Dwelling" component (presence = it's a housing entity).
+ *   - Beaver/Bot: has a "Dweller" component: { Home: "<housing-entity-id>" }
+ *   - Occupancy count = number of alive creatures whose Dweller.Home === housing entity ID.
  *
- * TODO-verify: field name "Dwelling" and "NumberOfSleepers" against real 1.0 fixtures.
- * docs/world-json-schema.md lists DwellingComponent with NumberOfSleepers and Sleepers[]
- * but the exact component key "Dwelling" is not yet confirmed against a real save.
+ * TOLERANT FALLBACK (pre-1.0 / legacy):
+ *   - If Dwelling.NumberOfSleepers is a number > 0, that count is used directly.
+ *     This handles saves where housing stored sleeper counts on the building entity itself.
+ *
+ * This function:
+ *   1. Builds a Dweller index (Home entity ID → count of alive beavers/bots).
+ *   2. For each entity with a "Dwelling" component:
+ *      a. Tries the Dweller index (1.0 approach) first.
+ *      b. Falls back to Dwelling.NumberOfSleepers (pre-1.0 legacy).
+ *   3. Includes the entity only when sleeperCount > 0 and coordinates are resolvable.
+ *
+ * Entities with no assigned sleepers are silently excluded.
+ * Entities with unresolvable coordinates are silently excluded without throwing.
  */
 export function getDwellingPoints(world: WorldFile): DwellingPoint[] {
   const entities = world.Entities;
   if (!Array.isArray(entities) || entities.length === 0) return [];
 
+  // Build Dweller index: Home entity ID → count of alive beavers/bots (1.0 approach).
+  const dwellerIndex = new Map<string, number>();
+  for (const rawEntity of entities) {
+    const entity = rawEntity as Entity;
+    const components = entity.Components;
+    if (!isPlainObject(components)) continue;
+
+    const dweller = components["Dweller"];
+    if (!isPlainObject(dweller)) continue;
+
+    const home = dweller["Home"];
+    if (typeof home !== "string" || home.length === 0) continue;
+
+    // Only count alive creatures (Character.Alive !== false, or Character absent = alive).
+    const character = components["Character"];
+    if (isPlainObject(character) && character["Alive"] === false) continue;
+
+    dwellerIndex.set(home, (dwellerIndex.get(home) ?? 0) + 1);
+  }
+
+  // Collect housing entities with at least one sleeper.
   const points: DwellingPoint[] = [];
 
   for (const rawEntity of entities) {
@@ -62,12 +93,24 @@ export function getDwellingPoints(world: WorldFile): DwellingPoint[] {
 
     if (!isPlainObject(components)) continue;
 
-    // Check Dwelling component exists and has NumberOfSleepers > 0.
-    const dwelling = components["Dwelling"];
-    if (!isPlainObject(dwelling)) continue;
+    // Presence of "Dwelling" key marks this entity as housing.
+    if (!("Dwelling" in components)) continue;
 
-    const sleepers = dwelling["NumberOfSleepers"];
-    if (typeof sleepers !== "number" || sleepers <= 0) continue;
+    // 1.0 approach: count from Dweller cross-reference index.
+    let sleeperCount = dwellerIndex.get(entity.Id) ?? 0;
+
+    // Pre-1.0 fallback: use NumberOfSleepers on the Dwelling component if available.
+    if (sleeperCount === 0) {
+      const dwelling = components["Dwelling"];
+      if (isPlainObject(dwelling)) {
+        const nos = dwelling["NumberOfSleepers"];
+        if (typeof nos === "number" && nos > 0) {
+          sleeperCount = nos;
+        }
+      }
+    }
+
+    if (sleeperCount <= 0) continue;
 
     // Resolve coordinates via tolerant fallback chain.
     const coords = getCoordinates(entity);
@@ -77,7 +120,7 @@ export function getDwellingPoints(world: WorldFile): DwellingPoint[] {
       entityId: entity.Id,
       templateName: entity.Template,
       coords,
-      sleepers,
+      sleepers: sleeperCount,
     });
   }
 

@@ -30,27 +30,56 @@ function toNumberOrNull(value: unknown): number | null {
 }
 
 /**
- * Reads WeatherDurationService singleton from the WorldFile.
+ * Reads hazardous weather state from the WorldFile.
  *
- * Returns null when the singleton is absent.
- * Individual numeric fields return null when the field is missing or not a finite number.
- * Boolean fields default to false when absent.
+ * CONFIRMED in 1.0 saves: "WeatherDurationService" does NOT exist.
+ * The correct 1.0 singleton is "HazardousWeatherService":
+ *   { HazardousWeatherDuration: number, IsDrought: boolean }
  *
- * TODO: verify singleton key name ("WeatherDurationService") and all field names
- * (CycleDayNumber, CycleLength, DroughtDuration, IsBadtide, IsDrought) against
- * real 1.0 fixtures.
+ * Badtide active state: "IsBadtide" is NOT in HazardousWeatherService.
+ * In 1.0 saves badtide detection requires cross-referencing HazardousWeatherHistory.
+ * This function returns isBadtide=false conservatively (badtide detection is out of scope
+ * for MVP; implement via HazardousWeatherHistory when needed).
+ *
+ * cycleDayNumber and cycleLength are NOT in HazardousWeatherService in 1.0.
+ * cycleDayNumber is derivable from DayNightCycle.DayNumber mod the cycle length
+ * (requires TemperateWeatherDurationService for cycle length — non-trivial).
+ * Both fields return null here; consumers should use GameCycleService.CycleDay instead.
+ *
+ * droughtDuration: HazardousWeatherService.HazardousWeatherDuration is the current
+ * or upcoming drought duration in days.
+ *
+ * Falls back to legacy "WeatherDurationService" for pre-1.0 saves.
+ *
+ * Returns null when neither singleton is present.
  */
 export function getWeatherCycle(world: WorldFile): WeatherCycle | null {
   const singletons = world.Singletons as Record<string, unknown>;
-  const svc = singletons["WeatherDurationService"];
 
-  if (!isPlainObject(svc)) return null;
+  // 1.0 path: HazardousWeatherService
+  const hazardousSvc = singletons["HazardousWeatherService"];
+  if (isPlainObject(hazardousSvc)) {
+    return {
+      isDrought: hazardousSvc["IsDrought"] === true,
+      // Badtide state is not directly available in HazardousWeatherService in 1.0.
+      // Full detection requires HazardousWeatherHistory cross-reference (future iteration).
+      isBadtide: false,
+      // Not available in HazardousWeatherService. Use GameCycleService.CycleDay instead.
+      cycleDayNumber: null,
+      cycleLength: null,
+      droughtDuration: toNumberOrNull(hazardousSvc["HazardousWeatherDuration"]),
+    };
+  }
+
+  // Pre-1.0 fallback: WeatherDurationService (old field names)
+  const legacySvc = singletons["WeatherDurationService"];
+  if (!isPlainObject(legacySvc)) return null;
 
   return {
-    isDrought: svc["IsDrought"] === true,
-    isBadtide: svc["IsBadtide"] === true,
-    cycleDayNumber: toNumberOrNull(svc["CycleDayNumber"]),
-    cycleLength: toNumberOrNull(svc["CycleLength"]),
-    droughtDuration: toNumberOrNull(svc["DroughtDuration"]),
+    isDrought: legacySvc["IsDrought"] === true,
+    isBadtide: legacySvc["IsBadtide"] === true,
+    cycleDayNumber: toNumberOrNull(legacySvc["CycleDayNumber"]),
+    cycleLength: toNumberOrNull(legacySvc["CycleLength"]),
+    droughtDuration: toNumberOrNull(legacySvc["DroughtDuration"]),
   };
 }

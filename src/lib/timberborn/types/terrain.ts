@@ -5,9 +5,10 @@
 // The raw Singleton types live in singletons.ts.
 // These types are the parsed/validated form passed to analysis and UI code.
 
-// Known Timberborn biomes. The save file does not appear to declare the biome
-// explicitly — it is inferred from which building templates appear.
-// TODO: verify if there is a biome field anywhere in world.json (singleton or entity).
+// Known Timberborn biomes.
+// CONFIRMED in 1.0 saves: there is NO explicit biome field in world.json singletons or entities.
+// Biome is inferred from Singletons.FactionService.Id ("Folktails" or "IronTeeth"),
+// which IS confirmed present in all 1.0 saves tested.
 // Using string for now so unknown biomes from future DLC do not break the parser.
 export type Biome = "Folktails" | "IronTeeth" | string;
 
@@ -19,38 +20,62 @@ export interface MapSize {
 
 // Terrain elevation data in a form ready for use by MapCanvas and analysis.
 // Heights is a flat array in row-major order: index = tileY * size.X + tileX.
-// TODO: verify row-major assumption against real fixture. If column-major,
-// index would be tileX * size.Y + tileY — this matters for the map renderer.
+//
+// ROW-MAJOR CONFIRMED in 1.0 saves:
+//   Voxels.Array layout is z * (W * H) + y * W + x.
+//   For a 256x256 map: index into layer z is y * 256 + x (row-major, y is the row).
+//   The derived heightmap uses index = y * Width + x for tile (x, y). This is ROW-MAJOR.
+//
+// HEIGHT VALUE RANGE: 1.0 saves use 23 vertical layers for a 256x256 map (1,507,328 / 65,536 = 23).
+// Confirmed max height layer index is 22 (0-based), so height values range 0–22.
+// The game's UI shows max building height of ~20, consistent with this.
 export interface TerrainMap {
   Size: MapSize;
-  // Elevation of each tile. Integer values (game uses integer heights).
-  // TODO: verify value range — hypothesis 0–15 based on the game's building UI.
+  // Elevation of each tile. Integer values, range 0–22 for a 256x256 map (confirmed 1.0).
+  // Index formula: y * Size.X + x (row-major, confirmed).
   Heights: number[];
 }
 
 // Water depth per tile in a form ready for use by MapCanvas and analysis.
 // Parallel array to TerrainMap.Heights; same index formula applies.
+//
+// CONFIRMED in 1.0 saves: the singleton key is "WaterMapNew" (NOT "WaterMap").
+// "WaterMapNew" has: { Levels: 4, WaterColumns: { Array: "<space-separated tokens>" }, ColumnOutflows: { Array: "..." } }
+// "Levels" = 4 means 4 vertical water layers per tile (256*256*4 = 262,144 tokens total for 256x256 map).
+// Interpreting water depth from WaterColumns.Array requires summing non-zero layers per tile.
+// See world/summary.ts or future water analysis module for parsing logic.
+// The old "WaterMap" singleton does NOT exist in 1.0.
 export interface WaterMap {
   Size: MapSize;
-  // Water depth at each tile. Float values (game uses fractional water depths).
-  // TODO: verify field name in raw Singleton ("WaterDepths" vs "Depths" or "WaterLevels").
-  // TODO: verify value range (0.0 = dry, 1.0 = full tile? or arbitrary float?).
+  // Water level tokens per tile (summed across vertical layers).
+  // CONFIRMED field path: Singletons.WaterMapNew.WaterColumns.Array (space-separated string).
   WaterDepths: number[];
 }
 
 // Soil moisture per tile. Used for drought analysis.
-// TODO: verify if this data exists as a flat singleton array or per-entity.
+// CONFIRMED in 1.0 saves: singleton key "SoilMoistureSimulator".
+// Shape: { Size: 3, MoistureLevels: { Array: "<space-separated tokens>" } }
+// "Size" = 3 means 3 vertical moisture layers (256*256*3 = 196,608 tokens for 256x256 map).
+// "MoistureLevels.Array" is a space-separated string of integer tokens.
+// Most values are 0 (dry) during a drought. Value range: integers ≥ 0.
+// TODO: determine exact scale (0–1.0 or 0–255 int) — not derivable from save alone.
+// See docs/catalog-data-sources.md for how to determine this from game Specifications.
 export interface SoilMoistureMap {
   Size: MapSize;
-  // TODO: verify field name and value range (0.0–1.0 or 0–255 int?).
+  // CONFIRMED field path: Singletons.SoilMoistureSimulator.MoistureLevels.Array (space-sep string).
   MoistureLevels: number[];
 }
 
 // Badwater contamination per tile. Used for badtide analysis.
-// TODO: verify if this data exists as a flat singleton array or per-entity.
+// CONFIRMED in 1.0 saves: singleton key "SoilContaminationSimulator".
+// Shape: { Size: 3, ContaminationCandidates: { Array: "..." }, ContaminationLevels: { Array: "..." } }
+// "ContaminationLevels.Array" is a space-separated string of integer tokens.
+// 256*256*3 = 196,608 tokens for a 256x256 map ("Size" = 3 vertical layers).
+// TODO: determine exact scale — not derivable from save alone.
+// See docs/catalog-data-sources.md.
 export interface ContaminationMap {
   Size: MapSize;
-  // TODO: verify field name and value range.
+  // CONFIRMED field path: Singletons.SoilContaminationSimulator.ContaminationLevels.Array.
   ContaminationLevels: number[];
 }
 
