@@ -31,7 +31,7 @@ const isVitest = typeof process !== "undefined" && !!process.env.VITEST;
 
 const mockPersistSession = vi.fn().mockResolvedValue(undefined);
 const mockClearSession = vi.fn().mockResolvedValue(undefined);
-const mockLoadSession = vi.fn<() => Promise<null | {
+const mockLoadSession = vi.fn<(...args: unknown[]) => Promise<null | {
   worldJson: string;
   fileName: string;
   versionJson: string;

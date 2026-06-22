@@ -117,6 +117,22 @@ src/app/** , src/components/**  ─┐
 
 `analysis/` puede importar `world/`, `catalog/`, `types/`. `world/` puede importar `catalog/`, `types/`. **Nunca al revés.** Nunca `analysis/` ni `world/` importan de `src/app` o `src/components`.
 
+### Módulo `src/lib/share/` (contrato de sharing público)
+
+Vive en `src/lib/` (sibling de `timberborn/`, no dentro), pero es **dominio OSS-auditable**: define **qué se sube y qué se strippea** al compartir una colonia. Lo consume `beaverscan-app`, que nunca ve el `.timber` crudo, sólo este payload derivado. Que esta lógica sea pública y auditable es parte de la propuesta "privacy first".
+
+```
+src/lib/share/
+├── types.ts        # SharePayloadV1 (contrato JSON versionado "v1") + BuildingKind, ShareBuildingPoint
+├── derive.ts       # derivePayloadForShare(input, options): white-list + strip de PII + buckets de edificios
+├── compress.ts     # gzip (fflate) + chequeo de MAX_PAYLOAD_SIZE_BYTES (1 MB)
+├── constants.ts    # MAX_PAYLOAD_SIZE_BYTES, CURRENT_VERSION
+├── errors.ts       # UnknownShareFieldError (guardia white-list), PayloadTooLargeError
+└── index.ts        # Fachada pública (no exporta internals)
+```
+
+Reglas: `derivePayloadForShare` es **pura** (sin React, fetch ni disco; `Date.now()` sólo si `includeTimestamps`). Política **white-list**: campo no contemplado → revisión humana (no se cuela; `derive.ts` actual mapea buildings desconocidos a bucket `"other"` en vez de lanzar). Strip de `settlementName`/`capturedAt`/`mapName` por defecto. Importa de `timberborn/analysis`, `world`, `catalog`, `types`; **nunca** de UI. El adapter de UI es `src/components/share/ShareDialog.tsx` (con widget Cloudflare Turnstile gateado por `NEXT_PUBLIC_TURNSTILE_SITE_KEY`), que inyecta la acción de upload hacia `beaverscan-app`.
+
 ### Internacionalización
 
 Locales soportados: **en (primario)** y **es** desde día 1. Lanzamos solo con `en` activo pero la arquitectura i18n se monta desde el principio. Fase 2 añade `de`, `fr`, `pl` vía contribuciones de la comunidad.
