@@ -9,6 +9,7 @@ import type { ProductionBalance } from "../timberborn/analysis/production/types"
 import type { DroughtSummary } from "../timberborn/analysis/drought/types";
 import type { PowerSummary } from "../timberborn/analysis/power/types";
 import type { Postmortem } from "../timberborn/analysis/postmortem/types";
+import { detectDeath } from "../timberborn/analysis/postmortem";
 import type { BuildingCategory } from "../timberborn/catalog";
 import { getBuildingByEntityTemplate } from "../timberborn/catalog";
 import { getHeights, getMapSize, getPopulation, getColonyDay, getFactionId } from "../timberborn/world/summary";
@@ -141,6 +142,10 @@ export function derivePayloadForShare(
 
   const meta: SharePayloadV1["meta"] = {
     gameVersion: world.GameVersion,
+    // Authoritative death state from detectDeath(world) — INDEPENDENT of the
+    // includePostmortem toggle. A dead colony shared without the postmortem section
+    // is still flagged dead. The OG card and share header consume this (fixes H1).
+    isDead: detectDeath(world).isDead,
     // colonyDay: number | null → use undefined so JSON.stringify omits the key when null.
     // This implements the approved deviation: "save sin colonyDay → null, JSON omite la key".
     ...(colonyDayRaw !== null ? { colonyDay: colonyDayRaw } : {}),

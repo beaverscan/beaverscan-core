@@ -464,4 +464,51 @@ describe("derivePayloadForShare", () => {
 
     expect(payload.map.heights.length).toBe(payload.map.width * payload.map.height);
   });
+
+  // H1 regression: meta.isDead reflects detectDeath(world), decoupled from the
+  // includePostmortem toggle.
+  it("sets meta.isDead=true for a dead colony even when the postmortem section is omitted", () => {
+    // Default makeWorld has no beaver entities → getPopulation null → detectDeath isDead=true.
+    const world = makeWorld();
+    const payload = derivePayloadForShare(
+      {
+        world,
+        production: makeProduction(),
+        drought: makeDrought(),
+        power: makePower(),
+        postmortem: null,
+      },
+      { includeSettlementName: false, includeTimestamps: false, includePostmortem: false }
+    );
+
+    expect(payload.meta.isDead).toBe(true);
+    // The postmortem section is still omitted — isDead is independent of it.
+    expect(payload.analysis.postmortem).toBeNull();
+  });
+
+  it("sets meta.isDead=false for a living colony even when a postmortem object is included", () => {
+    // A living colony: one alive BeaverAdult → getPopulation total ≥ 1 → detectDeath isDead=false.
+    const world = makeWorld({
+      extraEntity: {
+        Id: "beaver-001",
+        Template: "BeaverAdult",
+        Components: { Character: { Alive: true } },
+      },
+    });
+    const payload = derivePayloadForShare(
+      {
+        world,
+        production: makeProduction(),
+        drought: makeDrought(),
+        power: makePower(),
+        // Pass a postmortem object whose OWN isDead=true; meta.isDead must still come
+        // from the WORLD's death state (detectDeath), not from this object.
+        postmortem: makePostmortem(),
+      },
+      { includeSettlementName: false, includeTimestamps: false, includePostmortem: true }
+    );
+
+    expect(payload.meta.isDead).toBe(false);
+    expect(payload.analysis.postmortem).not.toBeNull();
+  });
 });

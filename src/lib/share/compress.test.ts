@@ -15,6 +15,7 @@ function makePayload(overrides: Partial<SharePayloadV1> = {}): SharePayloadV1 {
     version: "v1",
     meta: {
       gameVersion: "0.7.6",
+      isDead: false,
       colonyDay: 142,
       mapSize: { w: 16, h: 16 },
       population: { adults: 10, children: 3, total: 13 },
@@ -98,6 +99,7 @@ function makeMediumPayload(): SharePayloadV1 {
   return makePayload({
     meta: {
       gameVersion: "0.7.6",
+      isDead: false,
       colonyDay: 500,
       mapSize: { w: W, h: H },
       population: { adults: 80, children: 20, total: 100 },

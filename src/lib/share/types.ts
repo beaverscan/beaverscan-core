@@ -80,6 +80,20 @@ export interface SharePayloadV1 {
     population: { adults: number; children: number; total: number };
 
     /**
+     * Whether the colony is dead at save time. Authoritative death state from
+     * `detectDeath(world)` (true when population.total === 0).
+     *
+     * IMPORTANT: this is INDEPENDENT of `options.includePostmortem`. A dead colony
+     * shared WITHOUT the postmortem section is still flagged dead here. Consumers
+     * (OG card "Colony lost" chip, share page header) MUST read this field — NOT
+     * `analysis.postmortem !== null`, which only tracks the user's include toggle.
+     *
+     * Added in the 9-10 closure (pre-launch, no stored v1 shares existed) as an
+     * additive required field on v1 — see PLAN.md §15.7 (fix H1).
+     */
+    isDead: boolean;
+
+    /**
      * Faction identifier, e.g. "Folktails" or "IronTeeth".
      * Optional because FactionService may be absent in old saves.
      */
