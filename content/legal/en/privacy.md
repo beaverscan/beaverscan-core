@@ -48,6 +48,14 @@ Our frontend is served via Cloudflare Pages (global edge). Cloudflare collects s
 
 **Legal basis:** Legitimate interest (Art. 6(1)(f) GDPR).
 
+### 2.4 Anti-bot verification — Cloudflare Turnstile
+
+When you submit a share, the request passes through [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/), Cloudflare's CAPTCHA-free bot detection service. Turnstile analyses browser signals (JavaScript environment characteristics, interaction patterns) server-side to distinguish humans from automated bots. It does not set persistent cookies and does not require you to solve a visual puzzle.
+
+Turnstile does not receive, process, or store the contents of your Timberborn save file or the derived share payload. The signals processed by Turnstile are limited to browser telemetry used solely for bot detection purposes.
+
+**Legal basis:** Legitimate interest (Art. 6(1)(f) GDPR). Bot detection is necessary to protect the sharing service from automated abuse.
+
 ---
 
 ## 3. What we collect when you share a colony
@@ -151,11 +159,12 @@ If you have lost your deletion token and want your share removed, contact us at 
 |---|---|---|---|
 | Cloudflare Pages | Frontend hosting | HTTP access logs (IP, User-Agent, URL) | Global edge |
 | Cloudflare R2 | Storage of derived share blobs | Gzip-compressed JSON payload (no PII by default) | EU + US |
+| Cloudflare Turnstile | Anti-bot verification on share submissions | Browser environment signals (no save content, no persistent cookies) | Global (Cloudflare network) |
 | Sentry | Error tracking | Stack traces, no save payload content | Frankfurt, Germany (EU) |
 | Plausible Analytics (self-hosted) | Cookieless pageview analytics | Aggregated pageviews, no cookies, no cross-site tracking | Helsinki, Finland (EU) |
 | Stripe | Billing (when Supporter tier is activated — not yet active) | Email, country, payment method, invoice data | Ireland + US |
 | Resend | Transactional emails (not yet active) | Recipient email address | EU |
-| Google AdSense | Display advertising (when activated — not yet active) | Personalisation cookies — see Section 6 | Global |
+| Google AdSense | Display advertising (when activated — not yet active) | Personalisation cookies — requires cookie consent. See Section 6 and ADR-002. | Global |
 | Ko-fi | One-off tips (when activated) | Donor email (optional) | UK |
 
 "Not yet active" means the integration exists in our plans but is not currently running. This policy will be updated before each integration is activated.

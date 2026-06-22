@@ -48,6 +48,14 @@ Nuestro frontend se sirve a traves de Cloudflare Pages (red edge global). Cloudf
 
 **Base juridica:** Interes legitimo (Art. 6(1)(f) RGPD).
 
+### 2.4 Verificacion anti-bot — Cloudflare Turnstile
+
+Cuando envias un share, la solicitud pasa por [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/), el servicio de deteccion de bots sin CAPTCHA de Cloudflare. Turnstile analiza senales del navegador (caracteristicas del entorno JavaScript, patrones de interaccion) del lado del servidor para distinguir a personas de bots automatizados. No instala cookies persistentes ni requiere resolver un puzzle visual.
+
+Turnstile no recibe, procesa ni almacena el contenido de tu archivo de guardado de Timberborn ni el payload derivado del share. Las senales procesadas por Turnstile se limitan a telemetria del navegador utilizada exclusivamente con fines de deteccion de bots.
+
+**Base juridica:** Interes legitimo (Art. 6(1)(f) RGPD). La deteccion de bots es necesaria para proteger el servicio de comparticion de usos automatizados abusivos.
+
 ---
 
 ## 3. Que recopilamos cuando compartes una colonia
@@ -151,11 +159,12 @@ Si has perdido tu token de eliminacion y deseas eliminar tu share, contacta con 
 |---|---|---|---|
 | Cloudflare Pages | Alojamiento del frontend | Registros de acceso HTTP (IP, User-Agent, URL) | Red edge global |
 | Cloudflare R2 | Almacenamiento de blobs de share derivados | Payload JSON comprimido con gzip (sin PII por defecto) | UE + EE.UU. |
+| Cloudflare Turnstile | Verificacion anti-bot en los envios de share | Senales del entorno del navegador (sin contenido del guardado, sin cookies persistentes) | Global (red de Cloudflare) |
 | Sentry | Seguimiento de errores | Seguimientos de pila, sin contenido del archivo de guardado | Frankfurt, Alemania (UE) |
 | Plausible Analytics (autoalojado) | Analitica de visitas sin cookies | Visitas agregadas, sin cookies, sin seguimiento entre sitios | Helsinki, Finlandia (UE) |
 | Stripe | Facturacion (cuando se active el nivel Supporter — todavia no activo) | Correo electronico, pais, metodo de pago, datos de factura | Irlanda + EE.UU. |
 | Resend | Correos electronicos transaccionales (todavia no activo) | Correo electronico del destinatario | UE |
-| Google AdSense | Publicidad display (cuando se active — todavia no activo) | Cookies de personalizacion — vease la Seccion 6 | Global |
+| Google AdSense | Publicidad display (cuando se active — todavia no activo) | Cookies de personalizacion — requiere consentimiento de cookies. Vease la Seccion 6. | Global |
 | Ko-fi | Propinas puntuales (cuando se active) | Correo electronico del donante (opcional) | Reino Unido |
 
 "Todavia no activo" significa que la integracion existe en nuestros planes pero no esta en funcionamiento actualmente. Esta politica se actualizara antes de que se active cada integracion.
