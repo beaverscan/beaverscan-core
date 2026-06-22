@@ -1,6 +1,3 @@
-// @vitest-environment jsdom
-// Note: the environment docblock above is intentionally absent here because this is
-// the component, not the test. The test file carries the docblock.
 "use client";
 
 import * as React from "react";
@@ -29,6 +26,135 @@ import { derivePayloadForShare, compressSharePayload, MAX_PAYLOAD_SIZE_BYTES } f
 import type { ProductionBalance, DroughtSummary, PowerSummary, Postmortem } from "@/lib/share";
 import type { SharePayloadV1 } from "@/lib/share";
 import type { WorldFile } from "@/lib/timberborn/types";
+
+// ---------------------------------------------------------------------------
+// Cloudflare Turnstile types (minimal interface — no `any`)
+// ---------------------------------------------------------------------------
+
+/**
+ * Minimal typed interface for the Cloudflare Turnstile client-side API.
+ * Only the methods consumed by this component are declared.
+ * Full API reference: https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/
+ */
+interface TurnstileAPI {
+  render(
+    container: HTMLElement,
+    params: {
+      sitekey: string;
+      callback: (token: string) => void;
+      "error-callback": () => void;
+      "expired-callback": () => void;
+    }
+  ): string;
+  remove(widgetId: string): void;
+  reset(widgetId: string): void;
+}
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileAPI;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Turnstile helpers — mount/unmount the widget cleanly in a Radix portal
+// ---------------------------------------------------------------------------
+
+/**
+ * Reads NEXT_PUBLIC_TURNSTILE_SITE_KEY from the environment.
+ * Returns undefined when not set, which disables the widget in dev.
+ */
+function getTurnstileSiteKey(): string | undefined {
+  if (
+    typeof process !== "undefined" &&
+    typeof process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY === "string" &&
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY.length > 0
+  ) {
+    return process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  }
+  return undefined;
+}
+
+const TURNSTILE_SCRIPT_ID = "cf-turnstile-script";
+const TURNSTILE_SCRIPT_SRC =
+  "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+/**
+ * Returns a React callback ref (suitable as `ref={...}` on a div) that mounts
+ * the Cloudflare Turnstile widget when the container element is added to the DOM.
+ *
+ * Using a callback ref (instead of useRef + useEffect) is necessary because
+ * Radix UI Dialog renders its content via a portal, so the container div may
+ * commit to the DOM after the parent component's effect flush. The callback ref
+ * fires synchronously on DOM commit, regardless of the portal.
+ *
+ * When enabled is false (no site key configured), returns null so the container
+ * div is not rendered at all.
+ */
+function useTurnstileRef(
+  enabled: boolean,
+  siteKey: string | undefined,
+  onToken: (token: string) => void,
+  onExpiredOrError: () => void
+): ((node: HTMLDivElement | null) => void) | null {
+  // Use stable refs for callbacks so the callback ref identity can stay stable
+  // across re-renders without stale-closure issues.
+  const onTokenRef = React.useRef(onToken);
+  const onExpiredOrErrorRef = React.useRef(onExpiredOrError);
+  React.useLayoutEffect(() => {
+    onTokenRef.current = onToken;
+    onExpiredOrErrorRef.current = onExpiredOrError;
+  });
+
+  const callbackRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      // Called with null on unmount — nothing to do (no widgetId to remove since
+      // the node itself is gone; widget is automatically destroyed with its DOM).
+      if (!node || !enabled || !siteKey) return;
+
+      // Inject the Turnstile script once per page lifetime.
+      if (!document.getElementById(TURNSTILE_SCRIPT_ID)) {
+        const script = document.createElement("script");
+        script.id = TURNSTILE_SCRIPT_ID;
+        script.src = TURNSTILE_SCRIPT_SRC;
+        script.async = true;
+        script.defer = true;
+        document.head.appendChild(script);
+      }
+
+      function tryRender(container: HTMLDivElement): void {
+        if (!window.turnstile) return;
+        window.turnstile.render(container, {
+          sitekey: siteKey!,
+          callback: (token: string) => onTokenRef.current(token),
+          "error-callback": () => onExpiredOrErrorRef.current(),
+          "expired-callback": () => onExpiredOrErrorRef.current(),
+        });
+      }
+
+      if (window.turnstile) {
+        tryRender(node);
+      } else {
+        // Poll until the async script loads (max ~5s / 50 attempts @ 100ms).
+        let attempts = 0;
+        const interval = setInterval(() => {
+          attempts += 1;
+          if (window.turnstile) {
+            clearInterval(interval);
+            tryRender(node);
+          } else if (attempts >= 50) {
+            clearInterval(interval);
+          }
+        }, 100);
+      }
+    },
+    // When enabled or siteKey changes, React calls this with null (old node)
+    // then immediately with the new node — which re-triggers the mount logic.
+    [enabled, siteKey]
+  );
+
+  return enabled ? callbackRef : null;
+}
 
 // ---------------------------------------------------------------------------
 // Public props interface
@@ -184,6 +310,35 @@ export function ShareDialog({
 }: ShareDialogProps) {
   const t = useTranslations("share");
 
+  // ---------------------------------------------------------------------------
+  // Turnstile setup — gated on NEXT_PUBLIC_TURNSTILE_SITE_KEY
+  // ---------------------------------------------------------------------------
+
+  const turnstileSiteKey = React.useMemo(() => getTurnstileSiteKey(), []);
+  const turnstileEnabled = turnstileSiteKey !== undefined;
+  const [turnstileToken, setTurnstileToken] = React.useState<string | null>(null);
+
+  const handleTurnstileToken = React.useCallback((token: string) => {
+    setTurnstileToken(token);
+  }, []);
+
+  const handleTurnstileExpiredOrError = React.useCallback(() => {
+    setTurnstileToken(null);
+  }, []);
+
+  // Callback ref: fires synchronously when the container div enters/leaves the DOM,
+  // even inside a Radix portal. Returns null when site key is absent (no widget).
+  const turnstileCallbackRef = useTurnstileRef(
+    open && turnstileEnabled,
+    turnstileSiteKey,
+    handleTurnstileToken,
+    handleTurnstileExpiredOrError
+  );
+
+  // ---------------------------------------------------------------------------
+  // Form state
+  // ---------------------------------------------------------------------------
+
   const [options, setOptions] = React.useState<ShareOptions>({
     includeSettlementName: false,
     includeTimestamps: false,
@@ -225,6 +380,7 @@ export function ShareDialog({
     setPhase("form");
     setSuccessData(null);
     setErrorStatus(null);
+    setTurnstileToken(null);
     setOptions({
       includeSettlementName: false,
       includeTimestamps: false,
@@ -299,14 +455,21 @@ export function ShareDialog({
     const base = getApiBaseUrl(apiBaseUrl);
 
     try {
+      // Build headers. Add X-Turnstile-Token only when a token has been
+      // obtained from the widget (i.e. when the site key is configured).
+      const headers: Record<string, string> = {
+        "Content-Type": "application/octet-stream",
+        "Content-Encoding": "gzip",
+      };
+      if (turnstileToken !== null) {
+        headers["X-Turnstile-Token"] = turnstileToken;
+      }
+
       // Use .buffer to get the underlying ArrayBuffer — TypeScript's BodyInit
       // accepts ArrayBuffer but not Uint8Array directly in strict mode.
       const res = await fetch(`${base}/api/share`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/octet-stream",
-          "Content-Encoding": "gzip",
-        },
+        headers,
         body: compressed.buffer as ArrayBuffer,
       });
 
@@ -457,6 +620,17 @@ export function ShareDialog({
           </p>
         )}
 
+        {/* Cloudflare Turnstile widget — rendered only when site key is present.
+            turnstileCallbackRef is null when no site key is configured (dev),
+            so this block is never rendered in dev mode. */}
+        {turnstileCallbackRef !== null && (
+          <div
+            ref={turnstileCallbackRef}
+            aria-label="Anti-bot challenge"
+            role="region"
+          />
+        )}
+
         <DialogFooter>
           <Button
             type="button"
@@ -468,7 +642,12 @@ export function ShareDialog({
           <Button
             type="button"
             onClick={handleShare}
-            disabled={isPayloadTooLarge || !previewPayload}
+            disabled={
+              isPayloadTooLarge ||
+              !previewPayload ||
+              // When Turnstile is active, block until a valid token is received
+              (turnstileEnabled && turnstileToken === null)
+            }
           >
             {t("actions.share")}
           </Button>
